@@ -1,0 +1,22 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: prayas_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: prayas
+      POSTGRES_USER: prayas
+      POSTGRES_PASSWORD: prayas_dev_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - prayas_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U prayas -d prayas"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  prayas_pgdata:
+
