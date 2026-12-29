@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   AlertTriangle,
@@ -17,7 +17,6 @@ import {
   RefreshCw,
   ShieldCheck,
   Sparkles,
-  TrendingUp,
 } from "lucide-react";
 import {
   Bar,
@@ -62,7 +61,7 @@ function StatCard({
   label: string;
   value: string;
   detail: string;
-  icon: React.ReactNode;
+  icon: ReactNode;
   accent: string;
 }) {
   return (
@@ -165,7 +164,6 @@ export function PrayasDashboardView() {
   const stateRows = (benchmarks?.districts ?? []).filter(
     (row) => effectiveState === "ALL" || row.state_code === effectiveState,
   );
-  const availableDistrictCodes = new Set(stateRows.map((row) => row.lgd_code));
   const visibleDistrictRows = stateRows.filter(
     (row) => districtFilter === "ALL" || row.lgd_code === districtFilter,
   );

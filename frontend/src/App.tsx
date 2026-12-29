@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import {
   Link,
   Outlet,
@@ -28,7 +29,7 @@ import { PrayasReferenceGalleryView } from "./components/PrayasReferenceGalleryV
 
 const navLinkClass = "flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-[12px] font-medium text-slate-300 transition hover:bg-white/10 hover:text-white [&.active]:bg-white/12 [&.active]:font-semibold [&.active]:text-white";
 
-function NavLabel({ children }: { children: React.ReactNode }) {
+function NavLabel({ children }: { children: ReactNode }) {
   return <div className="mb-1 mt-5 px-3 text-[9px] font-bold uppercase tracking-[0.15em] text-slate-500">{children}</div>;
 }
 

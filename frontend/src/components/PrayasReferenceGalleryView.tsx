@@ -1,4 +1,5 @@
-import { ExternalLink, Image as ImageIcon, FileText, Info } from "lucide-react";
+import { useState } from "react";
+import { ExternalLink, Image as ImageIcon, FileText, Info, Layers3 } from "lucide-react";
 
 const nicAssets = [
   {
@@ -64,7 +65,7 @@ const nicAssets = [
 ];
 
 function ReferenceCard({ asset }: { asset: (typeof nicAssets)[number] }) {
-  const [imageFailed, setImageFailed] = React.useState(false);
+  const [imageFailed, setImageFailed] = useState(false);
   return (
     <article className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
       <div className="flex h-48 items-center justify-center bg-slate-50 p-3">
@@ -97,7 +98,6 @@ function ReferenceCard({ asset }: { asset: (typeof nicAssets)[number] }) {
   );
 }
 
-import React from "react";
 
 export function PrayasReferenceGalleryView() {
   return (
@@ -116,6 +116,45 @@ export function PrayasReferenceGalleryView() {
           <strong>Reference and access limitation</strong>
           <p className="mt-1">These are the public illustrations linked on the NIC PRAYAS project page. The full PRAYAS interactive portal at prayas.nic.in is a separate service and was not publicly readable through this build session. Authenticated charts, live tables and restricted data are not copied here. Use an authorized account or approved data export/API for those materials. The source images remain hosted by NIC; this page hotlinks them rather than republishing local copies.</p>
         </div>
+      </div>
+
+
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1.25fr_0.75fr]">
+        <article className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+          <div className="border-b border-slate-200 px-4 py-3">
+            <div className="flex items-center gap-2 text-[#14243A]"><FileText size={17} /><h2 className="text-[14px] font-semibold">Historical PRAYAS dashboard examples · April 2021</h2></div>
+            <p className="mt-1 text-[11px] leading-5 text-slate-500">The NIC Informatics article contains a collage of scheme dashboards: a state map and grouped bars for Deen Dayal Upadhyaya Grameen Kaushalya Yojana, a Beti Bachao Beti Padhao sex-ratio KPI/map, and an MGNREGA dashboard.</p>
+          </div>
+          <iframe
+            title="NIC Informatics PRAYAS article — historical dashboard examples"
+            src="https://informatics.nic.in/uploads/pdfs/0647ac9d_23_26_eps_prayas_compressed.pdf#page=4&view=FitH"
+            className="h-[460px] w-full bg-slate-100"
+            loading="lazy"
+          />
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 px-4 py-3 text-[11px]">
+            <span className="text-slate-500">Historical reference only · figures and interface may have changed</span>
+            <a href="https://informatics.nic.in/uploads/pdfs/0647ac9d_23_26_eps_prayas_compressed.pdf#page=4" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold text-[#367FC4] hover:underline">Open PDF page 4 <ExternalLink size={12} /></a>
+          </div>
+        </article>
+        <article className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="flex items-center gap-2 text-[#14243A]"><Layers3 size={18} /><h2 className="text-[14px] font-semibold">Public portal snapshot</h2></div>
+          <p className="mt-2 text-[11px] leading-5 text-slate-500">The publicly indexed PRAYAS homepage showed the following counters when checked on 29 December 2026. They are reference snapshots, not the synthetic counts in this prototype.</p>
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            {[
+              ["7", "Sectors"],
+              ["61", "Ministries & departments"],
+              ["197", "Schemes"],
+              ["1,261", "Indicators"],
+            ].map(([value, label]) => (
+              <div key={label} className="rounded-lg bg-slate-50 p-3">
+                <p className="text-[22px] font-semibold tracking-tight text-[#14243A]">{value}</p>
+                <p className="mt-1 text-[10px] leading-4 text-slate-500">{label}</p>
+              </div>
+            ))}
+          </div>
+          <a href="https://prayas.nic.in/" target="_blank" rel="noreferrer" className="mt-4 inline-flex items-center gap-2 text-[12px] font-semibold text-[#367FC4] hover:underline">Open PRAYAS portal <ExternalLink size={13} /></a>
+          <p className="mt-3 text-[10px] leading-5 text-slate-400">Homepage counters are time-sensitive and should be fetched from an authorized source before production use.</p>
+        </article>
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">

@@ -33,7 +33,9 @@ The NIC project page describes PRAYAS as consuming aggregated anonymous data fro
 - NIC PRAYAS project page: https://www.nic.gov.in/project/prayas/
 - NIC Informatics article (April 2021): https://informatics.nic.in/uploads/pdfs/0647ac9d_23_26_eps_prayas_compressed.pdf
 
-The Informatics PDF contains historical dashboard and workflow examples. Its scheme/KPI/department counts are a historical snapshot, not current portal counters.
+The Informatics PDF contains historical dashboard and workflow examples. The page-4 collage shows a state map and grouped bars for Deen Dayal Upadhyaya Grameen Kaushalya Yojana, a Beti Bachao Beti Padhao Sex Ratio at Birth indicator and state map, and a partially visible MGNREGA dashboard. Its scheme/KPI/department counts are a historical snapshot, not current portal counters.
+
+The publicly indexed PRAYAS homepage showed 7 sectors, 61 ministries/departments, 197 schemes and 1,261 indicators when checked on 29 December 2026. Treat these as a time-stamped public reference, not static application constants.
 
 ## UI patterns extracted for the prototype
 
