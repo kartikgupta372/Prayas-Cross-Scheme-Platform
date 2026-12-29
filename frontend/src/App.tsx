@@ -6,99 +6,104 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
-import { BarChart3, GitCompare, Network, ShieldCheck, SlidersHorizontal } from "lucide-react";
+import {
+  BarChart3,
+  BookOpen,
+  GitCompare,
+  Home,
+  Layers3,
+  Network,
+  ShieldCheck,
+  SlidersHorizontal,
+} from "lucide-react";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { DEMO_SCOPES } from "./lib/api";
 import { BenchmarkView } from "./components/BenchmarkView";
 import { RelationshipGraphView } from "./components/RelationshipGraphView";
 import { CompatibilityView } from "./components/CompatibilityView";
 import { GapAnalysisView } from "./components/GapAnalysisView";
+import { PrayasDashboardView } from "./components/PrayasDashboardView";
+import { SchemeExplorerView } from "./components/SchemeExplorerView";
+import { PrayasReferenceGalleryView } from "./components/PrayasReferenceGalleryView";
+
+const navLinkClass = "flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-[12px] font-medium text-slate-300 transition hover:bg-white/10 hover:text-white [&.active]:bg-white/12 [&.active]:font-semibold [&.active]:text-white";
+
+function NavLabel({ children }: { children: React.ReactNode }) {
+  return <div className="mb-1 mt-5 px-3 text-[9px] font-bold uppercase tracking-[0.15em] text-slate-500">{children}</div>;
+}
 
 function WorkbenchShell() {
   const { scope, setScope, loading, error } = useAuth();
 
   return (
     <div className="flex min-h-screen bg-[#F1F5F9] text-[#334155]">
-      {/* Sidebar */}
-      <aside className="w-64 shrink-0 bg-[#14243A] text-slate-100">
-        <div className="border-b border-[#1B3554] px-5 py-4">
-          <div className="text-xs font-semibold uppercase tracking-wider text-[#E89B36]">
-            Synthetic Prototype
+      <aside className="sticky top-0 flex h-screen w-[252px] shrink-0 flex-col bg-[#14243A] text-slate-100">
+        <div className="border-b border-white/10 px-5 py-5">
+          <div className="flex items-center gap-2">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#E89B36] text-[14px] font-black text-[#14243A]">P</span>
+            <div>
+              <div className="text-[15px] font-bold tracking-wide text-white">PRAYAS</div>
+              <div className="text-[8px] font-semibold uppercase tracking-[0.14em] text-slate-400">Scheme intelligence</div>
+            </div>
           </div>
-          <h1 className="mt-0.5 text-base font-bold text-white">PRAYAS Scheme Intelligence</h1>
+          <div className="mt-4 inline-flex rounded-full border border-amber-300/30 bg-amber-300/10 px-2.5 py-1 text-[9px] font-bold uppercase tracking-wide text-amber-200">
+            Prototype · Synthetic data
+          </div>
         </div>
 
-        <nav className="space-y-1 p-3 text-sm">
-          <div className="px-2 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-            Cross-Scheme Intelligence
+        <nav className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
+          <NavLabel>PRAYAS Core</NavLabel>
+          <Link to="/" className={navLinkClass}><Home size={16} className="text-[#E89B36]" /> National overview</Link>
+          <Link to="/schemes" className={navLinkClass}><Layers3 size={16} /> Scheme explorer</Link>
+          <Link to="/benchmarks" className={navLinkClass}><BarChart3 size={16} /> Comparative analysis</Link>
+          <Link to="/visual-references" className={navLinkClass}><BookOpen size={16} /> Visual reference library</Link>
+
+          <NavLabel>Cross-Scheme Intelligence</NavLabel>
+          <Link to="/graph" className={navLinkClass}><Network size={16} className="text-[#367FC4]" /> Relationship graph</Link>
+          <Link to="/compatibility" className={navLinkClass}><GitCompare size={16} className="text-[#23845D]" /> KPI compatibility</Link>
+          <Link to="/gaps" className={navLinkClass}><SlidersHorizontal size={16} className="text-[#D7A52D]" /> Beneficiary gap analysis</Link>
+
+          <NavLabel>Platform access</NavLabel>
+          <div className="rounded-lg border border-white/10 bg-white/5 p-3">
+            <div className="flex items-center gap-2 text-[11px] font-semibold text-amber-200"><ShieldCheck size={14} /> Demo role and scope</div>
+            <p className="mt-1.5 text-[10px] leading-4 text-slate-400">The role switcher requests a scoped demo JWT from the backend. It is not production Parichay authentication.</p>
+            <select
+              aria-label="Switch demo role"
+              value={DEMO_SCOPES.findIndex((item) => item.label === scope.label)}
+              onChange={(event) => setScope(DEMO_SCOPES[Number(event.target.value)])}
+              className="mt-3 w-full rounded-md border border-slate-600 bg-[#1B3554] px-2.5 py-2 text-[10px] text-white outline-none focus:border-amber-300"
+            >
+              {DEMO_SCOPES.map((item, index) => <option key={item.label} value={index}>{item.label}</option>)}
+            </select>
           </div>
-          <Link
-            to="/"
-            className="flex items-center gap-2.5 rounded-md px-3 py-2 text-slate-200 hover:bg-[#1B3554] [&.active]:bg-[#1B3554] [&.active]:font-semibold [&.active]:text-white"
-          >
-            <BarChart3 className="h-4 w-4 text-[#E89B36]" />
-            Benchmarks &amp; Peer Gaps
-          </Link>
-          <Link
-            to="/graph"
-            className="flex items-center gap-2.5 rounded-md px-3 py-2 text-slate-200 hover:bg-[#1B3554] [&.active]:bg-[#1B3554] [&.active]:font-semibold [&.active]:text-white"
-          >
-            <Network className="h-4 w-4 text-[#367FC4]" />
-            2D Relationship Graph
-          </Link>
-          <Link
-            to="/compatibility"
-            className="flex items-center gap-2.5 rounded-md px-3 py-2 text-slate-200 hover:bg-[#1B3554] [&.active]:bg-[#1B3554] [&.active]:font-semibold [&.active]:text-white"
-          >
-            <GitCompare className="h-4 w-4 text-[#23845D]" />
-            KPI Compatibility Gate
-          </Link>
-          <Link
-            to="/gaps"
-            className="flex items-center gap-2.5 rounded-md px-3 py-2 text-slate-200 hover:bg-[#1B3554] [&.active]:bg-[#1B3554] [&.active]:font-semibold [&.active]:text-white"
-          >
-            <SlidersHorizontal className="h-4 w-4 text-[#D7A52D]" />
-            Beneficiary Gap Analysis
-          </Link>
         </nav>
 
-        {/* Dev-only Role Switcher */}
-        <div className="mt-6 border-t border-[#1B3554] p-4">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-300">
-            <ShieldCheck className="h-4 w-4" />
-            Dev Role Switcher (JWT)
-          </div>
-          <p className="mt-1 text-[11px] text-slate-400">
-            Server-enforced RBAC &amp; LGD scope. Parichay SSO deferred to production.
-          </p>
-          <select
-            value={DEMO_SCOPES.findIndex((s) => s.label === scope.label)}
-            onChange={(e) => setScope(DEMO_SCOPES[Number(e.target.value)])}
-            className="mt-2 w-full rounded border border-slate-600 bg-[#1B3554] px-2 py-1.5 text-xs text-white"
-          >
-            {DEMO_SCOPES.map((s, idx) => (
-              <option key={s.label} value={idx}>
-                {s.label}
-              </option>
-            ))}
-          </select>
+        <div className="border-t border-white/10 px-4 py-3">
+          <p className="text-[9px] leading-4 text-slate-500">Independent prototype · not an official NIC service</p>
+          <p className="text-[9px] text-slate-500">Builds on PRAYAS concepts and public documentation</p>
         </div>
       </aside>
 
-      {/* Main Content */}
-      <main className="flex-1 p-6">
-        {loading && (
-          <div className="mb-4 rounded border border-slate-200 bg-white p-3 text-xs text-slate-500">
-            Authenticating scoped JWT session...
+      <div className="min-w-0 flex-1">
+        <header className="sticky top-0 z-20 flex min-h-[58px] items-center justify-between border-b border-slate-200 bg-white/95 px-5 backdrop-blur">
+          <div className="flex items-center gap-2 text-[11px] text-slate-400">
+            <span>PRAYAS Workbench</span>
+            <span>/</span>
+            <strong className="font-semibold text-[#14243A]">Analytics</strong>
           </div>
-        )}
-        {error && (
-          <div className="mb-4 rounded border border-rose-200 bg-rose-50 p-3 text-xs text-[#C83D4D]">
-            Backend connection error ({error}). Ensure FastAPI is running on port 8000.
+          <div className="flex items-center gap-3 text-[10px]">
+            <span className="hidden rounded-full bg-amber-50 px-2.5 py-1 font-semibold text-amber-800 sm:inline-flex">SYNTHETIC DEMO</span>
+            <span className="text-slate-500">{scope.label}</span>
           </div>
-        )}
-        <Outlet />
-      </main>
+        </header>
+
+        {loading && <div className="border-b border-blue-100 bg-blue-50 px-5 py-2 text-[11px] text-blue-800">Authenticating scoped demo session…</div>}
+        {error && <div className="border-b border-rose-200 bg-rose-50 px-5 py-2 text-[11px] text-rose-800">Backend connection error: {error}. Start FastAPI on port 8000.</div>}
+
+        <main className="mx-auto w-full max-w-[1600px] p-4 md:p-6 xl:p-7">
+          <Outlet />
+        </main>
+      </div>
     </div>
   );
 }
@@ -108,28 +113,48 @@ const rootRoute = createRootRoute({ component: WorkbenchShell });
 const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
+  component: PrayasDashboardView,
+});
+const schemeRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/schemes",
+  component: SchemeExplorerView,
+});
+const referenceRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/visual-references",
+  component: PrayasReferenceGalleryView,
+});
+const benchmarkRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/benchmarks",
   component: BenchmarkView,
 });
-
 const graphRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/graph",
   component: RelationshipGraphView,
 });
-
 const compatibilityRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/compatibility",
   component: CompatibilityView,
 });
-
 const gapsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/gaps",
   component: GapAnalysisView,
 });
 
-const routeTree = rootRoute.addChildren([indexRoute, graphRoute, compatibilityRoute, gapsRoute]);
+const routeTree = rootRoute.addChildren([
+  indexRoute,
+  schemeRoute,
+  referenceRoute,
+  benchmarkRoute,
+  graphRoute,
+  compatibilityRoute,
+  gapsRoute,
+]);
 const router = createRouter({ routeTree });
 
 export function App() {
@@ -139,4 +164,3 @@ export function App() {
     </AuthProvider>
   );
 }
-
