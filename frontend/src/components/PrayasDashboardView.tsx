@@ -425,7 +425,7 @@ export function PrayasDashboardView() {
                   <CartesianGrid stroke="#E8EDF3" strokeDasharray="3 3" vertical={false} />
                   <XAxis dataKey="name" tick={{ fontSize: 11, fill: "#64748B" }} angle={-18} textAnchor="end" interval={0} height={48} />
                   <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: "#64748B" }} unit="%" />
-                  <Tooltip formatter={(value: number) => [value.toFixed(1) + "%", "Weighted benchmark"]} contentStyle={{ borderRadius: 10, borderColor: "#E2E8F0", fontSize: 12 }} />
+                  <Tooltip formatter={(value) => [Number(value).toFixed(1) + "%", "Weighted benchmark"]} contentStyle={{ borderRadius: 10, borderColor: "#E2E8F0", fontSize: 12 }} />
                   <Bar dataKey="score" name="Weighted benchmark" radius={[5, 5, 0, 0]} maxBarSize={52}>
                     {districtChartData.map((row, index) => (
                       <Cell key={row.name} fill={index === 0 ? COLORS.green : index === districtChartData.length - 1 ? COLORS.red : COLORS.blue} />
@@ -481,7 +481,7 @@ export function PrayasDashboardView() {
                   <CartesianGrid stroke="#E8EDF3" strokeDasharray="3 3" vertical={false} />
                   <XAxis dataKey="name" tick={{ fontSize: 11, fill: "#64748B" }} />
                   <YAxis domain={[0, 100]} unit="%" tick={{ fontSize: 11, fill: "#64748B" }} />
-                  <Tooltip formatter={(value: number) => [value.toFixed(1) + "%", "Local benchmark"]} contentStyle={{ borderRadius: 10, borderColor: "#E2E8F0", fontSize: 12 }} />
+                  <Tooltip formatter={(value) => [Number(value).toFixed(1) + "%", "Local benchmark"]} contentStyle={{ borderRadius: 10, borderColor: "#E2E8F0", fontSize: 12 }} />
                   <Bar dataKey="score" name="Local benchmark" radius={[5, 5, 0, 0]} maxBarSize={64}>
                     {stateChartData.map((row) => <Cell key={row.name} fill={row.status === "ABOVE_NATIONAL" ? COLORS.green : row.status === "BELOW_NATIONAL" ? COLORS.saffron : COLORS.slate} />)}
                   </Bar>

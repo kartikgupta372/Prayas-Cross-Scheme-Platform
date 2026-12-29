@@ -21,7 +21,6 @@ export function SchemeExplorerView() {
       .join(" ").toLowerCase().includes(query.toLowerCase());
     return searchMatch && (sector === "ALL" || scheme.sector_name === sector);
   }), [schemes, query, sector]);
-  const activeScheme = schemes.find((scheme) => scheme.scheme_id === selected);
 
   if (isLoading) return <div className="rounded-xl border bg-white p-6 text-[13px] text-slate-500">Loading scheme catalogue…</div>;
   if (error) return <div className="rounded-xl border border-rose-200 bg-rose-50 p-5 text-[13px] text-rose-800">Unable to load schemes: {(error as Error).message}</div>;
