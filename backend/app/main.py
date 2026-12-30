@@ -1,272 +1,585 @@
-from contextlib import asynccontextmanager
-from typing import Annotated
+"""PRAYAS Scheme Intelligence — Clean Phase-wise FastAPI Application.
 
-from fastapi import Depends, FastAPI, HTTPException, Query
+Exposes:
+  - Phase 1: Schema, Auth/RBAC, Flexible Zero-Preassumption Ingestion, Approvals & Audit
+  - Phase 2: Deterministic KPI Comparability Gates & Scheme Relationship Engine
+  - Phase 3: Saturation Point (1a), Risk Factor (1b), Overperformers (1c) & Gap Analysis
+  - Phase 4: Time-Aware Linear Trend Baseline Forecasting with Uncertainty Range
+"""
+
+from contextlib import asynccontextmanager
+from datetime import datetime, timezone
+from typing import Annotated, Any
+
+from fastapi import Depends, FastAPI, HTTPException, Query, status
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy.orm import Session, joinedload
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
 
 from app.auth import (
-    Role,
-    UserContext,
+    Principal,
+    assert_geo_scope,
     create_access_token,
-    enforce_geo_scope,
-    get_current_user,
+    get_current_principal,
+    require_roles,
 )
-from app.config import settings
-from app.db import Base, SessionLocal, engine, get_db
-from app.models import KPI, Geography, Observation, Scheme
-from app.schemas import (
-    BenchmarkResponse,
-    CompatibilityResult,
-    DemoTokenRequest,
-    GapRow,
-    KPIOut,
-    RelationshipEdge,
-    SchemeOut,
-    TokenResponse,
+from app.config import get_settings
+from app.db import SessionLocal, get_db, init_db
+from app.models import (
+    AuditEvent,
+    DataSubmission,
+    Geography,
+    KPI,
+    Observation,
+    Scheme,
+    SchemeKPI,
+    User,
 )
 from app.seed import seed_database
-from app.services.benchmark import compute_benchmarks
-from app.services.compatibility import evaluate_kpi_compatibility
-from app.services.gaps import compute_gap_row
+from app.services.audit import record_audit_event
+from app.services.comparability import (
+    evaluate_kpi_compatibility,
+    evaluate_scheme_relationship,
+)
+from app.services.forecasting import forecast_series
+from app.services.ingestion import publish_validated_rows, validate_submission_rows
+from app.services.saturation import (
+    compute_saturation_report,
+    evaluate_district_saturation,
+    resolve_saturation_threshold,
+)
+
+settings = get_settings()
 
 
 @asynccontextmanager
-async def lifespan(_: FastAPI):
-    Base.metadata.create_all(bind=engine)
-    db = SessionLocal()
-    try:
-        if db.query(Scheme).count() == 0:
-            seed_database(db)
-    finally:
-        db.close()
+async def lifespan(app: FastAPI):
+    init_db()
+    with SessionLocal() as db:
+        seed_database(db)
     yield
 
 
-app = FastAPI(title=settings.app_name, lifespan=lifespan)
+app = FastAPI(
+    title=settings.app_name,
+    version=settings.app_version,
+    lifespan=lifespan,
+)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.cors_origins,
+    allow_origins=["*"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
 
+# ---------------------------------------------------------------------------
+# Request Schemas
+# ---------------------------------------------------------------------------
+class DemoLoginRequest(BaseModel):
+    username: str = "admin"
+
+
+class SubmissionRequest(BaseModel):
+    source_id: str = Field(..., min_length=1)
+    dataset_version: str = Field(..., min_length=1)
+    rows: list[dict[str, Any]] = Field(..., min_length=1)
+
+
+class ReviewRequest(BaseModel):
+    notes: str | None = None
+
+
+# ---------------------------------------------------------------------------
+# Health
+# ---------------------------------------------------------------------------
 @app.get("/health")
-def health() -> dict[str, str]:
-    return {"status": "ok", "app": settings.app_name}
+def health_check():
+    return {
+        "status": "ok",
+        "app": settings.app_name,
+        "version": settings.app_version,
+        "data_label": "SYNTHETIC_DEMO_DATA",
+    }
 
 
-@app.post(f"{settings.api_v1_prefix}/auth/demo-token", response_model=TokenResponse)
-def issue_demo_token(req: DemoTokenRequest) -> TokenResponse:
-    if not settings.demo_role_switcher:
-        raise HTTPException(status_code=403, detail="Demo role switcher is disabled")
-
-    user = UserContext(
-        user_id=f"demo-{req.role.value}",
-        username=f"demo_{req.role.value}",
-        role=req.role,
-        state_code=req.state_code,
-        lgd_code=req.lgd_code,
-        is_demo=True,
-    )
-    token = create_access_token(user)
-    return TokenResponse(
-        access_token=token,
-        role=req.role,
-        state_code=req.state_code,
-        lgd_code=req.lgd_code,
-        is_demo=True,
-    )
-
-
-@app.get(f"{settings.api_v1_prefix}/schemes", response_model=list[SchemeOut])
-def list_schemes(
-    _: Annotated[UserContext, Depends(get_current_user)],
-    db: Annotated[Session, Depends(get_db)],
-) -> list[SchemeOut]:
-    schemes = db.query(Scheme).options(joinedload(Scheme.kpis)).order_by(Scheme.scheme_id).all()
-    return [
-        SchemeOut(
-            scheme_id=s.scheme_id,
-            scheme_name=s.scheme_name,
-            ministry_name=s.ministry_name,
-            sector_name=s.sector_name,
-            objective=s.objective,
-            benefit_type=s.benefit_type,
-            target_population=s.target_population,
-            eligibility_summary=s.eligibility_summary,
-            status=s.status,
-            source_system=s.source_system,
-            kpis=[
-                KPIOut(
-                    kpi_id=k.kpi_id,
-                    scheme_id=k.scheme_id,
-                    kpi_name=k.kpi_name,
-                    description=k.description,
-                    category=k.category,
-                    unit=k.unit,
-                    beneficiary_unit=k.beneficiary_unit,
-                    numerator_definition=k.numerator_definition,
-                    denominator_definition=k.denominator_definition,
-                    direction=k.direction,
-                    periodicity=k.periodicity,
-                    geography_level=k.geography_level,
-                )
-                for k in sorted(s.kpis, key=lambda x: x.kpi_id)
-            ],
+# ---------------------------------------------------------------------------
+# Phase 1: Authentication & RBAC
+# ---------------------------------------------------------------------------
+@app.post(f"{settings.api_prefix}/auth/demo-token")
+def issue_demo_token(req: DemoLoginRequest, db: Session = Depends(get_db)):
+    if not settings.allow_demo_role_switch:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Demo role switching is disabled.",
         )
+    user = db.query(User).filter(User.username == req.username).first()
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Demo user '{req.username}' not found.",
+        )
+    principal = Principal(
+        user_id=user.user_id,
+        full_name=user.full_name,
+        role=user.role,
+        assigned_state_code=user.assigned_state_code,
+        assigned_lgd_code=user.assigned_lgd_code,
+        is_demo=True,
+    )
+    token = create_access_token(principal)
+    record_audit_event(
+        db,
+        actor_id=user.user_id,
+        actor_role=user.role,
+        action="DEMO_LOGIN",
+        resource_type="auth",
+        resource_id=user.user_id,
+    )
+    return {"access_token": token, "token_type": "bearer", "principal": principal}
+
+
+@app.get(f"{settings.api_prefix}/auth/me")
+def get_me(principal: Annotated[Principal, Depends(get_current_principal)]):
+    return principal
+
+
+# ---------------------------------------------------------------------------
+# Phase 1: Reference Catalog (Schemes, KPIs, Geographies, Observations)
+# ---------------------------------------------------------------------------
+@app.get(f"{settings.api_prefix}/schemes")
+def list_schemes(db: Session = Depends(get_db)):
+    schemes = db.query(Scheme).order_by(Scheme.scheme_id).all()
+    return [
+        {
+            "scheme_id": s.scheme_id,
+            "scheme_name": s.scheme_name,
+            "ministry": s.ministry,
+            "sector": s.sector,
+            "benefit_type": s.benefit_type,
+            "target_population": s.target_population,
+            "beneficiary_unit": s.beneficiary_unit,
+            "saturation_threshold_pct": s.saturation_threshold_pct,
+            "status": s.status,
+            "source_system": s.source_system,
+        }
         for s in schemes
     ]
 
 
-@app.get(f"{settings.api_v1_prefix}/compatibility", response_model=CompatibilityResult)
-def check_compatibility(
-    kpi_a_id: Annotated[str, Query()],
-    kpi_b_id: Annotated[str, Query()],
-    _: Annotated[UserContext, Depends(get_current_user)],
-    db: Annotated[Session, Depends(get_db)],
-) -> CompatibilityResult:
-    kpi_a = db.query(KPI).filter(KPI.kpi_id == kpi_a_id).first()
-    kpi_b = db.query(KPI).filter(KPI.kpi_id == kpi_b_id).first()
-    if not kpi_a or not kpi_b:
-        raise HTTPException(status_code=404, detail="One or both KPIs not found")
-
-    scheme_a = db.query(Scheme).filter(Scheme.scheme_id == kpi_a.scheme_id).first()
-    scheme_b = db.query(Scheme).filter(Scheme.scheme_id == kpi_b.scheme_id).first()
-    assert scheme_a and scheme_b
-
-    return evaluate_kpi_compatibility(kpi_a, kpi_b, scheme_a, scheme_b)
-
-
-@app.get(f"{settings.api_v1_prefix}/relationships", response_model=list[RelationshipEdge])
-def list_relationships(
-    _: Annotated[UserContext, Depends(get_current_user)],
-    db: Annotated[Session, Depends(get_db)],
-) -> list[RelationshipEdge]:
+@app.get(f"{settings.api_prefix}/kpis")
+def list_kpis(db: Session = Depends(get_db)):
     kpis = db.query(KPI).order_by(KPI.kpi_id).all()
-    schemes = {s.scheme_id: s for s in db.query(Scheme).all()}
-    edges: list[RelationshipEdge] = []
-
-    for i in range(len(kpis)):
-        for j in range(i + 1, len(kpis)):
-            ka, kb = kpis[i], kpis[j]
-            if ka.scheme_id == kb.scheme_id:
-                continue
-            sa, sb = schemes[ka.scheme_id], schemes[kb.scheme_id]
-            res = evaluate_kpi_compatibility(ka, kb, sa, sb)
-
-            rel_type = (
-                "Shared Rural Household Population"
-                if ka.beneficiary_unit == "household" and kb.beneficiary_unit == "household"
-                else "Complementary Infrastructure / Income"
-                if res.similarity_class != "NONE"
-                else "Incompatible Beneficiary Unit"
-            )
-            evidence = (
-                f"Deterministic gate: {res.compatibility_class} "
-                f"({ka.beneficiary_unit}/{ka.geography_level}/{ka.periodicity} vs "
-                f"{kb.beneficiary_unit}/{kb.geography_level}/{kb.periodicity})."
-            )
-            edges.append(
-                RelationshipEdge(
-                    edge_id=f"{ka.kpi_id}__{kb.kpi_id}",
-                    scheme_a_id=sa.scheme_id,
-                    scheme_b_id=sb.scheme_id,
-                    scheme_a_name=sa.scheme_name,
-                    scheme_b_name=sb.scheme_name,
-                    kpi_a_id=ka.kpi_id,
-                    kpi_b_id=kb.kpi_id,
-                    compatibility_class=res.compatibility_class,
-                    similarity_class=res.similarity_class,
-                    similarity_score=res.similarity_score,
-                    allow_direct_comparison=res.allow_direct_comparison,
-                    relationship_type=rel_type,
-                    evidence=evidence,
-                    limitations=res.limitations,
-                )
-            )
-    return edges
+    return [
+        {
+            "kpi_id": k.kpi_id,
+            "kpi_name": k.kpi_name,
+            "category": k.category,
+            "unit": k.unit,
+            "beneficiary_unit": k.beneficiary_unit,
+            "numerator_definition": k.numerator_definition,
+            "denominator_definition": k.denominator_definition,
+            "periodicity": k.periodicity,
+            "saturation_threshold_pct": k.saturation_threshold_pct,
+        }
+        for k in kpis
+    ]
 
 
-@app.get(f"{settings.api_v1_prefix}/gaps", response_model=list[GapRow])
-def list_gaps(
-    user: Annotated[UserContext, Depends(get_current_user)],
-    db: Annotated[Session, Depends(get_db)],
-    scheme_id: Annotated[str | None, Query()] = None,
-    state_code: Annotated[str | None, Query()] = None,
-    lgd_code: Annotated[str | None, Query()] = None,
-) -> list[GapRow]:
-    scoped_state, scoped_lgd = enforce_geo_scope(user, state_code, lgd_code)
+@app.get(f"{settings.api_prefix}/geographies")
+def list_geographies(
+    level: str | None = None,
+    state_code: str | None = None,
+    db: Session = Depends(get_db),
+):
+    q = db.query(Geography)
+    if level:
+        q = q.filter(Geography.level == level.upper())
+    if state_code:
+        q = q.filter(Geography.state_code == state_code.upper())
+    geos = q.order_by(Geography.lgd_code).all()
+    return [
+        {
+            "lgd_code": g.lgd_code,
+            "name": g.name,
+            "level": g.level,
+            "parent_lgd_code": g.parent_lgd_code,
+            "state_code": g.state_code,
+            "is_synthetic": g.is_synthetic,
+        }
+        for g in geos
+    ]
 
-    query = (
-        db.query(Observation, Scheme, KPI, Geography)
-        .join(Scheme, Observation.scheme_id == Scheme.scheme_id)
-        .join(KPI, Observation.kpi_id == KPI.kpi_id)
-        .join(Geography, Observation.lgd_code == Geography.lgd_code)
-    )
+
+@app.get(f"{settings.api_prefix}/observations")
+def list_observations(
+    scheme_id: str | None = None,
+    kpi_id: str | None = None,
+    lgd_code: str | None = None,
+    period: str | None = None,
+    db: Session = Depends(get_db),
+):
+    q = db.query(Observation)
     if scheme_id:
-        query = query.filter(Observation.scheme_id == scheme_id)
-    if scoped_state:
-        query = query.filter(Geography.state_code == scoped_state)
-    if scoped_lgd:
-        query = query.filter(Geography.lgd_code == scoped_lgd)
+        q = q.filter(Observation.scheme_id == scheme_id)
+    if kpi_id:
+        q = q.filter(Observation.kpi_id == kpi_id)
+    if lgd_code:
+        q = q.filter(Observation.geography_lgd_code == lgd_code)
+    if period:
+        q = q.filter(Observation.period == period)
+    rows = q.order_by(Observation.observation_id.desc()).limit(200).all()
+    return [
+        {
+            "observation_id": o.observation_id,
+            "scheme_id": o.scheme_id,
+            "kpi_id": o.kpi_id,
+            "geography_lgd_code": o.geography_lgd_code,
+            "period": o.period,
+            "value": o.value,
+            "numerator_value": o.numerator_value,
+            "denominator_value": o.denominator_value,
+            "unit": o.unit,
+            "source_id": o.source_id,
+            "dataset_version": o.dataset_version,
+            "quality_status": o.quality_status,
+            "quality_flags": o.quality_flags,
+            "extra_payload": o.extra_payload,
+        }
+        for o in rows
+    ]
 
-    rows = query.order_by(Observation.scheme_id, Geography.lgd_code).all()
-    return [compute_gap_row(obs, scheme, kpi, geo) for obs, scheme, kpi, geo in rows]
+
+# ---------------------------------------------------------------------------
+# Phase 1: Flexible Ingestion, Approvals & Audit
+# ---------------------------------------------------------------------------
+@app.post(f"{settings.api_prefix}/data-submissions", status_code=status.HTTP_201_CREATED)
+def create_submission(
+    req: SubmissionRequest,
+    principal: Annotated[
+        Principal,
+        Depends(
+            require_roles(
+                "platform_admin", "central_analyst", "state_data_contributor"
+            )
+        ),
+    ],
+    db: Session = Depends(get_db),
+):
+    report = validate_submission_rows(db, req.rows)
+    sub = DataSubmission(
+        source_id=req.source_id,
+        dataset_version=req.dataset_version,
+        status="PENDING_REVIEW",
+        row_count=report["row_count"],
+        valid_row_count=report["valid_row_count"],
+        flagged_row_count=report["flagged_row_count"],
+        rejected_row_count=report["rejected_row_count"],
+        raw_payload=req.rows,
+        validation_report=report,
+        submitted_by=principal.user_id,
+        submitted_role=principal.role,
+    )
+    db.add(sub)
+    db.commit()
+    db.refresh(sub)
+
+    record_audit_event(
+        db,
+        actor_id=principal.user_id,
+        actor_role=principal.role,
+        action="DATA_SUBMISSION_CREATED",
+        resource_type="data_submission",
+        resource_id=str(sub.submission_id),
+        details={
+            "source_id": req.source_id,
+            "dataset_version": req.dataset_version,
+            "row_count": report["row_count"],
+            "valid": report["valid_row_count"],
+            "flagged": report["flagged_row_count"],
+            "rejected": report["rejected_row_count"],
+        },
+    )
+    return {
+        "submission_id": sub.submission_id,
+        "status": sub.status,
+        "validation_summary": {
+            "row_count": report["row_count"],
+            "valid_row_count": report["valid_row_count"],
+            "flagged_row_count": report["flagged_row_count"],
+            "rejected_row_count": report["rejected_row_count"],
+        },
+        "validation_report": report,
+    }
 
 
-@app.get(f"{settings.api_v1_prefix}/benchmarks", response_model=BenchmarkResponse)
-def get_benchmarks(
-    user: Annotated[UserContext, Depends(get_current_user)],
-    db: Annotated[Session, Depends(get_db)],
-    state_code: Annotated[str | None, Query()] = None,
-    national_target: Annotated[float | None, Query(ge=0.0, le=100.0)] = None,
-    weights: Annotated[str | None, Query(description="Comma-separated slot_id:weight pairs")] = None,
-) -> BenchmarkResponse:
-    scoped_state, scoped_lgd = enforce_geo_scope(user, state_code, None)
+@app.get(f"{settings.api_prefix}/data-submissions")
+def list_submissions(
+    principal: Annotated[Principal, Depends(get_current_principal)],
+    db: Session = Depends(get_db),
+):
+    subs = (
+        db.query(DataSubmission)
+        .order_by(DataSubmission.submission_id.desc())
+        .limit(50)
+        .all()
+    )
+    return [
+        {
+            "submission_id": s.submission_id,
+            "source_id": s.source_id,
+            "dataset_version": s.dataset_version,
+            "status": s.status,
+            "row_count": s.row_count,
+            "valid_row_count": s.valid_row_count,
+            "flagged_row_count": s.flagged_row_count,
+            "rejected_row_count": s.rejected_row_count,
+            "submitted_by": s.submitted_by,
+            "reviewed_by": s.reviewed_by,
+            "created_at": s.created_at.isoformat(),
+        }
+        for s in subs
+    ]
 
-    weight_overrides: dict[str, float] = {}
-    if weights:
-        for item in weights.split(","):
-            if ":" not in item:
-                continue
-            slot_id, raw_val = item.split(":", 1)
-            try:
-                parsed = float(raw_val)
-            except ValueError as exc:
-                raise HTTPException(status_code=422, detail=f"Invalid weight for {slot_id}") from exc
-            if parsed <= 0:
-                raise HTTPException(status_code=422, detail=f"Weight for {slot_id} must be > 0")
-            weight_overrides[slot_id.strip()] = parsed
 
-    geographies = db.query(Geography).all()
-    kpis = {k.kpi_id: k for k in db.query(KPI).all()}
-    schemes = {s.scheme_id: s for s in db.query(Scheme).all()}
-    observations = db.query(Observation).all()
+@app.post(f"{settings.api_prefix}/data-submissions/{{submission_id}}/approve")
+def approve_submission(
+    submission_id: int,
+    req: ReviewRequest,
+    principal: Annotated[
+        Principal,
+        Depends(require_roles("platform_admin", "central_analyst", "state_analyst")),
+    ],
+    db: Session = Depends(get_db),
+):
+    sub = db.query(DataSubmission).filter(DataSubmission.submission_id == submission_id).first()
+    if not sub:
+        raise HTTPException(status_code=404, detail="Submission not found.")
+    if sub.status != "PENDING_REVIEW":
+        raise HTTPException(
+            status_code=409,
+            detail=f"Submission is in status '{sub.status}' and cannot be approved.",
+        )
 
-    full_result = compute_benchmarks(
-        geographies=geographies,
-        kpis=kpis,
-        schemes=schemes,
-        observations=observations,
-        national_target_override=national_target,
-        slot_weight_overrides=weight_overrides or None,
+    inserted = publish_validated_rows(
+        db,
+        sub.validation_report or {"rows": []},
+        source_id=sub.source_id,
+        dataset_version=sub.dataset_version,
+    )
+    sub.status = "PUBLISHED"
+    sub.reviewed_by = principal.user_id
+    sub.review_notes = req.notes
+    sub.reviewed_at = datetime.now(timezone.utc)
+    db.commit()
+
+    record_audit_event(
+        db,
+        actor_id=principal.user_id,
+        actor_role=principal.role,
+        action="DATA_SUBMISSION_APPROVED",
+        resource_type="data_submission",
+        resource_id=str(submission_id),
+        details={"published_observations": inserted},
+    )
+    return {
+        "submission_id": sub.submission_id,
+        "status": sub.status,
+        "published_observations": inserted,
+    }
+
+
+@app.get(f"{settings.api_prefix}/audit-events")
+def list_audit_events(
+    principal: Annotated[
+        Principal,
+        Depends(require_roles("platform_admin", "central_analyst", "state_analyst")),
+    ],
+    db: Session = Depends(get_db),
+):
+    events = db.query(AuditEvent).order_by(AuditEvent.event_id.desc()).limit(100).all()
+    return [
+        {
+            "event_id": e.event_id,
+            "actor_id": e.actor_id,
+            "actor_role": e.actor_role,
+            "action": e.action,
+            "resource_type": e.resource_type,
+            "resource_id": e.resource_id,
+            "outcome": e.outcome,
+            "details": e.details,
+            "created_at": e.created_at.isoformat(),
+        }
+        for e in events
+    ]
+
+
+# ---------------------------------------------------------------------------
+# Phase 2: KPI Comparability & Scheme Relationship Engine
+# ---------------------------------------------------------------------------
+@app.get(f"{settings.api_prefix}/comparisons/kpis")
+def compare_kpis(
+    kpi_a: str = Query(...),
+    kpi_b: str = Query(...),
+    db: Session = Depends(get_db),
+):
+    a = db.query(KPI).filter(KPI.kpi_id == kpi_a).first()
+    b = db.query(KPI).filter(KPI.kpi_id == kpi_b).first()
+    if not a or not b:
+        raise HTTPException(status_code=404, detail="One or both KPIs not found.")
+    return evaluate_kpi_compatibility(a, b)
+
+
+@app.get(f"{settings.api_prefix}/relationships")
+def list_relationships(db: Session = Depends(get_db)):
+    schemes = db.query(Scheme).order_by(Scheme.scheme_id).all()
+    kpis_by_id = {k.kpi_id: k for k in db.query(KPI).all()}
+    scheme_kpis: dict[str, list[KPI]] = {s.scheme_id: [] for s in schemes}
+    for m in db.query(SchemeKPI).all():
+        if m.kpi_id in kpis_by_id and m.scheme_id in scheme_kpis:
+            scheme_kpis[m.scheme_id].append(kpis_by_id[m.kpi_id])
+
+    edges = []
+    for i in range(len(schemes)):
+        for j in range(i + 1, len(schemes)):
+            sa, sb = schemes[i], schemes[j]
+            kpi_pairs = [
+                evaluate_kpi_compatibility(ka, kb)
+                for ka in scheme_kpis[sa.scheme_id]
+                for kb in scheme_kpis[sb.scheme_id]
+            ]
+            edges.append(evaluate_scheme_relationship(sa, sb, kpi_pairs))
+
+    return {
+        "nodes": [
+            {
+                "scheme_id": s.scheme_id,
+                "scheme_name": s.scheme_name,
+                "sector": s.sector,
+                "ministry": s.ministry,
+                "beneficiary_unit": s.beneficiary_unit,
+                "saturation_threshold_pct": s.saturation_threshold_pct,
+            }
+            for s in schemes
+        ],
+        "edges": edges,
+        "method_version": "rule-engine-v1.0",
+    }
+
+
+# ---------------------------------------------------------------------------
+# Phase 3: Saturation Point (1a), Risk Factor (1b), Overperformers (1c) & Gap
+# ---------------------------------------------------------------------------
+@app.get(f"{settings.api_prefix}/saturation")
+def get_saturation_report(
+    scheme_id: str = Query("MGNREGA"),
+    kpi_id: str | None = None,
+    state_code: str | None = None,
+    period: str = Query("2025-Q4"),
+    threshold_pct: float | None = Query(None, ge=0.0, le=100.0),
+    db: Session = Depends(get_db),
+):
+    scheme = db.query(Scheme).filter(Scheme.scheme_id == scheme_id).first()
+    if not scheme:
+        raise HTTPException(status_code=404, detail=f"Scheme '{scheme_id}' not found.")
+
+    kpi_obj = None
+    if kpi_id:
+        kpi_obj = db.query(KPI).filter(KPI.kpi_id == kpi_id).first()
+    else:
+        primary = (
+            db.query(SchemeKPI)
+            .filter(SchemeKPI.scheme_id == scheme_id, SchemeKPI.is_primary.is_(True))
+            .first()
+        )
+        if primary:
+            kpi_obj = db.query(KPI).filter(KPI.kpi_id == primary.kpi_id).first()
+
+    if not kpi_obj:
+        raise HTTPException(status_code=404, detail=f"No KPI found for scheme '{scheme_id}'.")
+
+    effective_threshold = (
+        threshold_pct
+        if threshold_pct is not None
+        else resolve_saturation_threshold(
+            kpi_threshold=kpi_obj.saturation_threshold_pct,
+            scheme_threshold=scheme.saturation_threshold_pct,
+        )
     )
 
-    # Filter returned states/districts to user's authorized scope while preserving
-    # the authoritative National and Local benchmark reference lines.
-    filtered_districts = full_result.districts
-    filtered_states = full_result.states
-    if scoped_state:
-        filtered_districts = [d for d in filtered_districts if d.state_code == scoped_state]
-        filtered_states = [s for s in filtered_states if s.state_code == scoped_state]
-    if scoped_lgd:
-        filtered_districts = [d for d in filtered_districts if d.lgd_code == scoped_lgd]
+    geos = {g.lgd_code: g for g in db.query(Geography).all()}
+    obs_list = (
+        db.query(Observation)
+        .filter(
+            Observation.scheme_id == scheme_id,
+            Observation.kpi_id == kpi_obj.kpi_id,
+            Observation.period == period,
+        )
+        .all()
+    )
 
-    full_result.districts = filtered_districts
-    full_result.states = filtered_states
-    return full_result
+    records = []
+    for o in obs_list:
+        g = geos.get(o.geography_lgd_code)
+        records.append(
+            evaluate_district_saturation(
+                lgd_code=o.geography_lgd_code,
+                district_name=g.name if g else o.geography_lgd_code,
+                state_code=g.state_code if g else None,
+                scheme_id=scheme_id,
+                kpi_id=kpi_obj.kpi_id,
+                period=period,
+                coverage_pct=o.value,
+                numerator_value=o.numerator_value,
+                denominator_value=o.denominator_value,
+                saturation_threshold_pct=effective_threshold,
+            )
+        )
 
+    report = compute_saturation_report(
+        records,
+        state_code=state_code.upper() if state_code else None,
+        saturation_threshold_pct=effective_threshold,
+    )
+    report["scheme_id"] = scheme.scheme_id
+    report["scheme_name"] = scheme.scheme_name
+    report["kpi_id"] = kpi_obj.kpi_id
+    report["kpi_name"] = kpi_obj.kpi_name
+    report["period"] = period
+    report["unit"] = kpi_obj.unit
+    report["denominator_definition"] = kpi_obj.denominator_definition
+    report["data_label"] = "SYNTHETIC_DEMO_DATA"
+    return report
+
+
+# ---------------------------------------------------------------------------
+# Phase 4: Transparent Baseline Forecasting
+# ---------------------------------------------------------------------------
+@app.get(f"{settings.api_prefix}/predictions")
+def get_predictions(
+    scheme_id: str = Query("MGNREGA"),
+    kpi_id: str = Query("HH_COVERAGE_PCT"),
+    lgd_code: str = Query("0812"),
+    horizon: int = Query(2, ge=1, le=8),
+    db: Session = Depends(get_db),
+):
+    obs = (
+        db.query(Observation)
+        .filter(
+            Observation.scheme_id == scheme_id,
+            Observation.kpi_id == kpi_id,
+            Observation.geography_lgd_code == lgd_code,
+        )
+        .order_by(Observation.period.asc())
+        .all()
+    )
+    history = [{"period": o.period, "value": o.value} for o in obs]
+    result = forecast_series(history, horizon=horizon)
+    result["scheme_id"] = scheme_id
+    result["kpi_id"] = kpi_id
+    result["lgd_code"] = lgd_code
+    result["history"] = history
+    result["data_label"] = "SYNTHETIC_DEMO_DATA"
+    return result

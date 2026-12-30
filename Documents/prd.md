@@ -32,6 +32,9 @@ Analysts need a consistent way to move from scheme-level monitoring to evidence-
 ## 4. Product objectives
 
 1. Preserve PRAYAS's core monitoring, comparison, visualization and data-operation experience.
+1a. Add a saturation point that tells that is the district saturated or not for that particular scheme.
+1b. Add risk factor it shows the district with lowest percentages and the gap from the saturation they have for particular scheme in a particular state or from national saturation
+1c. Also give the list of districts in a state who have overperformed on benchmark and neering saturation along with it's percentage difference from saturation. 
 2. Provide a standardized metadata structure for schemes, KPIs, geography, time periods, eligibility and beneficiary units.
 3. Determine which scheme/KPI pairs are directly comparable, transformable, contextually related or incompatible.
 4. Identify candidate scheme relationships and explain the supporting evidence and limitations.
@@ -188,6 +191,7 @@ A role label in the frontend is not sufficient security. Production authorizatio
 - Accessibility: keyboard-accessible controls, labels, contrast, tabular alternatives and non-color-only status cues.
 - Observability: structured logs, model run logs, data freshness and operational metrics.
 - Maintainability: TypeScript types, modular components, tests and documented connectors.
+- Compatibility : Make sure that in whatever form the data is input like some field could remain unwritten make sure data is stored in proper format and fit in the available placeholder and there should not be any preassumptions .
 
 ## 11. Acceptance criteria
 

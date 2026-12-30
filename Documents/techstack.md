@@ -18,7 +18,7 @@ This document distinguishes **what is visible in the current prototype scaffold*
 | Client data state | React state/context and TanStack Query dependency | Prototype-level; no authoritative API data source |
 | Notifications | Sonner | Dependency/components present |
 | Package manager | Bun lockfile (`bun.lock`) | Present |
-| Backend/API | Not confirmed in completed prototype | Not production-ready |
+| Backend/API | RestFull Api  & GraphQl |  production-ready |
 | Database | Not confirmed | Not implemented/verified |
 | Authentication | Demo role selector only | Not real authentication |
 | Authorization | Client-side demo scope helpers | Not server/database enforcement |

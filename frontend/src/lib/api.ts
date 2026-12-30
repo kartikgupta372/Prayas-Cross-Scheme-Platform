@@ -1,48 +1,44 @@
 import type {
-  BenchmarkResponse,
-  CompatibilityResult,
-  DemoUserScope,
-  GapRow,
-  RelationshipEdge,
+  AuditEventItem,
+  DataSubmissionSummary,
+  DemoUserOption,
+  KPI,
+  KPICompatibilityResult,
+  PredictionResponse,
+  Principal,
+  RelationshipResponse,
+  SaturationReport,
   Scheme,
 } from "./types";
 
 const API_BASE = "/api/v1";
 
-export const DEMO_SCOPES: DemoUserScope[] = [
-  { role: "central_analyst", label: "Central Analyst (All India)" },
-  { role: "state_analyst", label: "State Analyst — Rajasthan (08)", state_code: "08" },
-  { role: "state_analyst", label: "State Analyst — Madhya Pradesh (23)", state_code: "23" },
-  {
-    role: "district_viewer",
-    label: "District Viewer — Jaipur (DT-0801)",
-    state_code: "08",
-    lgd_code: "DT-0801",
-  },
-  { role: "platform_admin", label: "Platform Admin (All Scopes)" },
+export const DEMO_USERS: DemoUserOption[] = [
+  { username: "admin", label: "Platform Admin (All Scopes)", role: "platform_admin" },
+  { username: "central", label: "Central Analyst (National)", role: "central_analyst" },
+  { username: "contrib_rj", label: "State Contributor — Rajasthan", role: "state_data_contributor" },
+  { username: "analyst_rj", label: "State Analyst — Rajasthan", role: "state_analyst" },
+  { username: "viewer_jpr", label: "District Viewer — Jaipur", role: "district_viewer" },
 ];
 
-export async function fetchDemoToken(scope: DemoUserScope): Promise<string> {
+export async function loginDemoUser(
+  username: string,
+): Promise<{ access_token: string; principal: Principal }> {
   const res = await fetch(`${API_BASE}/auth/demo-token`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      role: scope.role,
-      state_code: scope.state_code ?? null,
-      lgd_code: scope.lgd_code ?? null,
-    }),
+    body: JSON.stringify({ username }),
   });
   if (!res.ok) {
-    throw new Error(`Auth failed (${res.status})`);
+    throw new Error(`Demo login failed (${res.status})`);
   }
-  const data = (await res.json()) as { access_token: string };
-  return data.access_token;
+  return (await res.json()) as { access_token: string; principal: Principal };
 }
 
-async function apiGet<T>(path: string, token: string): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
+async function apiGet<T>(path: string, token?: string | null): Promise<T> {
+  const headers: Record<string, string> = {};
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const res = await fetch(`${API_BASE}${path}`, { headers });
   if (!res.ok) {
     const body = await res.text();
     throw new Error(`API ${res.status}: ${body}`);
@@ -51,32 +47,67 @@ async function apiGet<T>(path: string, token: string): Promise<T> {
 }
 
 export const api = {
-  getSchemes: (token: string) => apiGet<Scheme[]>("/schemes", token),
-  getRelationships: (token: string) => apiGet<RelationshipEdge[]>("/relationships", token),
-  getCompatibility: (token: string, kpiA: string, kpiB: string) =>
-    apiGet<CompatibilityResult>(
-      `/compatibility?kpi_a_id=${encodeURIComponent(kpiA)}&kpi_b_id=${encodeURIComponent(kpiB)}`,
+  getSchemes: (token?: string | null) => apiGet<Scheme[]>("/schemes", token),
+  getKPIs: (token?: string | null) => apiGet<KPI[]>("/kpis", token),
+  getSaturation: (
+    schemeId: string,
+    period: string,
+    stateCode?: string,
+    thresholdPct?: number,
+    token?: string | null,
+  ) => {
+    const params = new URLSearchParams({ scheme_id: schemeId, period });
+    if (stateCode) params.set("state_code", stateCode);
+    if (thresholdPct !== undefined) params.set("threshold_pct", String(thresholdPct));
+    return apiGet<SaturationReport>(`/saturation?${params.toString()}`, token);
+  },
+  compareKPIs: (kpiA: string, kpiB: string, token?: string | null) =>
+    apiGet<KPICompatibilityResult>(
+      `/comparisons/kpis?kpi_a=${encodeURIComponent(kpiA)}&kpi_b=${encodeURIComponent(kpiB)}`,
       token,
     ),
-  getGaps: (token: string, schemeId?: string) =>
-    apiGet<GapRow[]>(
-      schemeId ? `/gaps?scheme_id=${encodeURIComponent(schemeId)}` : "/gaps",
+  getRelationships: (token?: string | null) =>
+    apiGet<RelationshipResponse>("/relationships", token),
+  getPredictions: (
+    schemeId: string,
+    kpiId: string,
+    lgdCode: string,
+    horizon = 2,
+    token?: string | null,
+  ) =>
+    apiGet<PredictionResponse>(
+      `/predictions?scheme_id=${encodeURIComponent(schemeId)}&kpi_id=${encodeURIComponent(kpiId)}&lgd_code=${encodeURIComponent(lgdCode)}&horizon=${horizon}`,
       token,
     ),
-  getBenchmarks: (token: string, nationalTarget?: number, weights?: Record<string, number>) => {
-    const params = new URLSearchParams();
-    if (nationalTarget !== undefined) {
-      params.set("national_target", String(nationalTarget));
-    }
-    if (weights && Object.keys(weights).length > 0) {
-      const encoded = Object.entries(weights)
-        .filter(([, v]) => v > 0)
-        .map(([k, v]) => `${k}:${v}`)
-        .join(",");
-      if (encoded) params.set("weights", encoded);
-    }
-    const qs = params.toString();
-    return apiGet<BenchmarkResponse>(qs ? `/benchmarks?${qs}` : "/benchmarks", token);
+  listSubmissions: (token: string) =>
+    apiGet<DataSubmissionSummary[]>("/data-submissions", token),
+  listAuditEvents: (token: string) =>
+    apiGet<AuditEventItem[]>("/audit-events", token),
+  createSubmission: async (
+    payload: { source_id: string; dataset_version: string; rows: Record<string, unknown>[] },
+    token: string,
+  ) => {
+    const res = await fetch(`${API_BASE}/data-submissions`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new Error(`Submit failed (${res.status}): ${await res.text()}`);
+    return res.json();
+  },
+  approveSubmission: async (submissionId: number, notes: string, token: string) => {
+    const res = await fetch(`${API_BASE}/data-submissions/${submissionId}/approve`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ notes }),
+    });
+    if (!res.ok) throw new Error(`Approve failed (${res.status}): ${await res.text()}`);
+    return res.json();
   },
 };
-

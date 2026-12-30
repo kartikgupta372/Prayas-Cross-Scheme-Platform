@@ -1,142 +1,258 @@
-import {
-  Link,
-  Outlet,
-  createRootRoute,
-  createRoute,
-  createRouter,
-  RouterProvider,
-} from "@tanstack/react-router";
-import { BarChart3, GitCompare, Network, ShieldCheck, SlidersHorizontal } from "lucide-react";
-import { AuthProvider, useAuth } from "./context/AuthContext";
-import { DEMO_SCOPES } from "./lib/api";
-import { BenchmarkView } from "./components/BenchmarkView";
-import { RelationshipGraphView } from "./components/RelationshipGraphView";
-import { CompatibilityView } from "./components/CompatibilityView";
-import { GapAnalysisView } from "./components/GapAnalysisView";
+import { useState } from "react";
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
+import { api } from "./lib/api";
+import { GovernanceView } from "./components/GovernanceView";
+import { SaturationView } from "./components/SaturationView";
 
-function WorkbenchShell() {
-  const { scope, setScope, loading, error } = useAuth();
+const queryClient = new QueryClient();
+
+type TabId = "saturation" | "relationships" | "forecast" | "schemes" | "governance";
+
+const EDGE_COLOR_BADGE: Record<string, string> = {
+  RED: "bg-red-100 text-red-800 border-red-300",
+  BLUE: "bg-blue-100 text-blue-800 border-blue-300",
+  YELLOW: "bg-yellow-100 text-yellow-800 border-yellow-300",
+  NONE: "bg-slate-100 text-slate-600 border-slate-300",
+};
+
+function RelationshipsTab() {
+  const { data, isLoading } = useQuery({
+    queryKey: ["relationships"],
+    queryFn: () => api.getRelationships(),
+  });
+  const [kpiA, setKpiA] = useState("HH_COVERAGE_PCT");
+  const [kpiB, setKpiB] = useState("TAP_CONNECTION_PCT");
+  const compat = useQuery({
+    queryKey: ["compare", kpiA, kpiB],
+    queryFn: () => api.compareKPIs(kpiA, kpiB),
+  });
 
   return (
-    <div className="flex min-h-screen bg-[#F1F5F9] text-[#334155]">
-      {/* Sidebar */}
-      <aside className="w-64 shrink-0 bg-[#14243A] text-slate-100">
-        <div className="border-b border-[#1B3554] px-5 py-4">
-          <div className="text-xs font-semibold uppercase tracking-wider text-[#E89B36]">
-            Synthetic Prototype
-          </div>
-          <h1 className="mt-0.5 text-base font-bold text-white">PRAYAS Scheme Intelligence</h1>
-        </div>
-
-        <nav className="space-y-1 p-3 text-sm">
-          <div className="px-2 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-            Cross-Scheme Intelligence
-          </div>
-          <Link
-            to="/"
-            className="flex items-center gap-2.5 rounded-md px-3 py-2 text-slate-200 hover:bg-[#1B3554] [&.active]:bg-[#1B3554] [&.active]:font-semibold [&.active]:text-white"
-          >
-            <BarChart3 className="h-4 w-4 text-[#E89B36]" />
-            Benchmarks &amp; Peer Gaps
-          </Link>
-          <Link
-            to="/graph"
-            className="flex items-center gap-2.5 rounded-md px-3 py-2 text-slate-200 hover:bg-[#1B3554] [&.active]:bg-[#1B3554] [&.active]:font-semibold [&.active]:text-white"
-          >
-            <Network className="h-4 w-4 text-[#367FC4]" />
-            2D Relationship Graph
-          </Link>
-          <Link
-            to="/compatibility"
-            className="flex items-center gap-2.5 rounded-md px-3 py-2 text-slate-200 hover:bg-[#1B3554] [&.active]:bg-[#1B3554] [&.active]:font-semibold [&.active]:text-white"
-          >
-            <GitCompare className="h-4 w-4 text-[#23845D]" />
-            KPI Compatibility Gate
-          </Link>
-          <Link
-            to="/gaps"
-            className="flex items-center gap-2.5 rounded-md px-3 py-2 text-slate-200 hover:bg-[#1B3554] [&.active]:bg-[#1B3554] [&.active]:font-semibold [&.active]:text-white"
-          >
-            <SlidersHorizontal className="h-4 w-4 text-[#D7A52D]" />
-            Beneficiary Gap Analysis
-          </Link>
-        </nav>
-
-        {/* Dev-only Role Switcher */}
-        <div className="mt-6 border-t border-[#1B3554] p-4">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-300">
-            <ShieldCheck className="h-4 w-4" />
-            Dev Role Switcher (JWT)
-          </div>
-          <p className="mt-1 text-[11px] text-slate-400">
-            Server-enforced RBAC &amp; LGD scope. Parichay SSO deferred to production.
-          </p>
+    <div className="space-y-6">
+      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <h3 className="mb-3 text-sm font-semibold text-slate-800">
+          Deterministic KPI Comparability Gate
+        </h3>
+        <div className="flex flex-wrap items-center gap-3">
           <select
-            value={DEMO_SCOPES.findIndex((s) => s.label === scope.label)}
-            onChange={(e) => setScope(DEMO_SCOPES[Number(e.target.value)])}
-            className="mt-2 w-full rounded border border-slate-600 bg-[#1B3554] px-2 py-1.5 text-xs text-white"
+            value={kpiA}
+            onChange={(e) => setKpiA(e.target.value)}
+            className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
           >
-            {DEMO_SCOPES.map((s, idx) => (
-              <option key={s.label} value={idx}>
-                {s.label}
-              </option>
-            ))}
+            <option value="HH_COVERAGE_PCT">HH_COVERAGE_PCT (% / household)</option>
+            <option value="TAP_CONNECTION_PCT">TAP_CONNECTION_PCT (% / household)</option>
+            <option value="FARMER_COVERAGE_PCT">FARMER_COVERAGE_PCT (% / farmer_family)</option>
+            <option value="DBT_DISBURSED_INR">DBT_DISBURSED_INR (inr_lakh / farmer_family)</option>
           </select>
+          <span className="text-xs font-medium text-slate-500">vs</span>
+          <select
+            value={kpiB}
+            onChange={(e) => setKpiB(e.target.value)}
+            className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+          >
+            <option value="TAP_CONNECTION_PCT">TAP_CONNECTION_PCT (% / household)</option>
+            <option value="HH_COVERAGE_PCT">HH_COVERAGE_PCT (% / household)</option>
+            <option value="FARMER_COVERAGE_PCT">FARMER_COVERAGE_PCT (% / farmer_family)</option>
+            <option value="DBT_DISBURSED_INR">DBT_DISBURSED_INR (inr_lakh / farmer_family)</option>
+          </select>
+          {compat.data && (
+            <span className="rounded-full bg-indigo-100 px-3 py-1 text-xs font-semibold text-indigo-800">
+              {compat.data.compatibility_class}
+            </span>
+          )}
         </div>
-      </aside>
+        {compat.data && (
+          <ul className="mt-3 list-disc space-y-1 pl-5 text-xs text-slate-600">
+            {compat.data.reasons.map((r, i) => (
+              <li key={i}>{r}</li>
+            ))}
+          </ul>
+        )}
+      </div>
 
-      {/* Main Content */}
-      <main className="flex-1 p-6">
-        {loading && (
-          <div className="mb-4 rounded border border-slate-200 bg-white p-3 text-xs text-slate-500">
-            Authenticating scoped JWT session...
+      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <h3 className="mb-3 text-sm font-semibold text-slate-800">
+          Scheme Relationship Matrix (4-State PRD Edge Classification)
+        </h3>
+        {isLoading ? (
+          <p className="text-xs text-slate-500">Loading relationships...</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-slate-200 text-slate-500">
+                <tr>
+                  <th className="py-2 pr-3">Scheme Pair</th>
+                  <th className="py-2 pr-3">Score</th>
+                  <th className="py-2 pr-3">Edge State</th>
+                  <th className="py-2">Evidence</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {(data?.edges ?? []).map((e) => (
+                  <tr key={`${e.scheme_a_id}-${e.scheme_b_id}`}>
+                    <td className="py-2 pr-3 font-medium text-slate-800">
+                      {e.scheme_a_id} &harr; {e.scheme_b_id}
+                    </td>
+                    <td className="py-2 pr-3">{e.similarity_score}</td>
+                    <td className="py-2 pr-3">
+                      <span className={`rounded border px-2 py-0.5 font-medium ${EDGE_COLOR_BADGE[e.edge_color]}`}>
+                        {e.edge_color} ({e.similarity_class})
+                      </span>
+                    </td>
+                    <td className="py-2 text-slate-600">{e.evidence.join(" ")}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
-        {error && (
-          <div className="mb-4 rounded border border-rose-200 bg-rose-50 p-3 text-xs text-[#C83D4D]">
-            Backend connection error ({error}). Ensure FastAPI is running on port 8000.
+      </div>
+    </div>
+  );
+}
+
+function ForecastTab() {
+  const { data, isLoading } = useQuery({
+    queryKey: ["forecast"],
+    queryFn: () => api.getPredictions("MGNREGA", "HH_COVERAGE_PCT", "0812", 2),
+  });
+
+  if (isLoading) return <p className="text-sm text-slate-500">Loading forecast...</p>;
+  if (!data) return null;
+
+  return (
+    <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold text-slate-800">
+          Time-Aware Baseline Forecast — {data.scheme_id} / {data.kpi_id} (Jaipur — 0812)
+        </h3>
+        <span className="rounded bg-slate-100 px-2.5 py-1 text-xs font-mono text-slate-700">
+          {data.model_version}
+        </span>
+      </div>
+      {data.metrics && (
+        <div className="flex flex-wrap gap-6 rounded-lg bg-slate-50 p-3 text-xs text-slate-700">
+          <span>Holdout Period: <strong>{data.metrics.holdout_period}</strong></span>
+          <span>Actual: <strong>{data.metrics.holdout_actual}%</strong></span>
+          <span>Predicted: <strong>{data.metrics.holdout_predicted}%</strong></span>
+          <span>MAE: <strong>{data.metrics.mae}</strong></span>
+          <span>RMSE: <strong>{data.metrics.rmse}</strong></span>
+        </div>
+      )}
+      <div className="grid gap-3 md:grid-cols-2">
+        {data.forecast.map((f) => (
+          <div key={f.label} className="rounded-lg border border-indigo-100 bg-indigo-50/40 p-4">
+            <div className="text-xs font-medium text-indigo-700">Horizon {f.label}</div>
+            <div className="mt-1 text-2xl font-bold text-slate-900">{f.predicted_value}%</div>
+            <div className="mt-1 text-xs text-slate-600">
+              95% Uncertainty Range: {f.lower_95}% – {f.upper_95}%
+            </div>
           </div>
-        )}
-        <Outlet />
+        ))}
+      </div>
+      <ul className="list-disc pl-5 text-xs text-slate-500">
+        {data.limitations.map((l, i) => (
+          <li key={i}>{l}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function SchemesTab() {
+  const { data, isLoading } = useQuery({
+    queryKey: ["schemes"],
+    queryFn: () => api.getSchemes(),
+  });
+  if (isLoading) return <p className="text-sm text-slate-500">Loading schemes...</p>;
+
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+      <h3 className="mb-3 text-sm font-semibold text-slate-800">
+        Registered Schemes &amp; Configurable Saturation Thresholds
+      </h3>
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-xs">
+          <thead className="border-b border-slate-200 text-slate-500">
+            <tr>
+              <th className="py-2 pr-3">ID</th>
+              <th className="py-2 pr-3">Scheme Name</th>
+              <th className="py-2 pr-3">Sector</th>
+              <th className="py-2 pr-3">Beneficiary Unit</th>
+              <th className="py-2">Saturation Threshold</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {(data ?? []).map((s) => (
+              <tr key={s.scheme_id}>
+                <td className="py-2 pr-3 font-mono font-medium text-indigo-700">{s.scheme_id}</td>
+                <td className="py-2 pr-3 text-slate-800">{s.scheme_name}</td>
+                <td className="py-2 pr-3 text-slate-600">{s.sector}</td>
+                <td className="py-2 pr-3 text-slate-600">{s.beneficiary_unit}</td>
+                <td className="py-2 font-semibold text-emerald-700">{s.saturation_threshold_pct}%</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function DashboardShell() {
+  const [tab, setTab] = useState<TabId>("saturation");
+  const tabs: { id: TabId; label: string }[] = [
+    { id: "saturation", label: "Saturation & Risk (1a/1b/1c)" },
+    { id: "relationships", label: "Comparability & Relationships" },
+    { id: "forecast", label: "Baseline Forecast" },
+    { id: "schemes", label: "Schemes Registry" },
+    { id: "governance", label: "Governance & Ingestion" },
+  ];
+
+  return (
+    <div className="min-h-screen bg-slate-50 text-slate-900">
+      <header className="border-b border-slate-200 bg-white">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-4">
+          <div>
+            <h1 className="text-lg font-bold text-slate-900">
+              PRAYAS Scheme Intelligence
+            </h1>
+            <p className="text-xs text-slate-500">
+              Cross-Scheme Analytical Layer — Phase 1–4 Implementation
+            </p>
+          </div>
+          <nav className="flex flex-wrap gap-2">
+            {tabs.map((t) => (
+              <button
+                key={t.id}
+                onClick={() => setTab(t.id)}
+                className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                  tab === t.id
+                    ? "bg-indigo-600 text-white"
+                    : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </nav>
+        </div>
+      </header>
+      <main className="mx-auto max-w-6xl px-6 py-6">
+        {tab === "saturation" && <SaturationView />}
+        {tab === "relationships" && <RelationshipsTab />}
+        {tab === "forecast" && <ForecastTab />}
+        {tab === "schemes" && <SchemesTab />}
+        {tab === "governance" && <GovernanceView />}
       </main>
     </div>
   );
 }
 
-const rootRoute = createRootRoute({ component: WorkbenchShell });
-
-const indexRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/",
-  component: BenchmarkView,
-});
-
-const graphRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/graph",
-  component: RelationshipGraphView,
-});
-
-const compatibilityRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/compatibility",
-  component: CompatibilityView,
-});
-
-const gapsRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/gaps",
-  component: GapAnalysisView,
-});
-
-const routeTree = rootRoute.addChildren([indexRoute, graphRoute, compatibilityRoute, gapsRoute]);
-const router = createRouter({ routeTree });
-
-export function App() {
+export default function App() {
   return (
-    <AuthProvider>
-      <RouterProvider router={router} />
-    </AuthProvider>
+    <QueryClientProvider client={queryClient}>
+      <DashboardShell />
+    </QueryClientProvider>
   );
 }
-

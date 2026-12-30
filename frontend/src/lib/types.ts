@@ -1,165 +1,182 @@
-export type Role =
-  | "platform_admin"
-  | "central_analyst"
-  | "state_data_contributor"
-  | "state_analyst"
-  | "district_viewer";
-
-export interface DemoUserScope {
-  role: Role;
-  label: string;
-  state_code?: string;
-  lgd_code?: string;
+export interface Principal {
+  user_id: string;
+  full_name: string;
+  role: string;
+  assigned_state_code: string | null;
+  assigned_lgd_code: string | null;
+  is_demo: boolean;
 }
 
-export interface KPI {
-  kpi_id: string;
-  scheme_id: string;
-  kpi_name: string;
-  description: string;
-  category: string;
-  unit: string;
-  beneficiary_unit: string;
-  numerator_definition: string;
-  denominator_definition: string | null;
-  direction: string;
-  periodicity: string;
-  geography_level: string;
+export interface DemoUserOption {
+  username: string;
+  label: string;
+  role: string;
 }
 
 export interface Scheme {
   scheme_id: string;
   scheme_name: string;
-  ministry_name: string;
-  sector_name: string;
-  objective: string;
-  benefit_type: string;
-  target_population: string;
-  eligibility_summary: string;
+  ministry: string | null;
+  sector: string | null;
+  benefit_type: string | null;
+  target_population: string | null;
+  beneficiary_unit: string | null;
+  saturation_threshold_pct: number;
   status: string;
   source_system: string;
-  kpis: KPI[];
 }
 
-export interface GateCheck {
-  dimension: string;
-  passed: boolean;
-  detail: string;
+export interface KPI {
+  kpi_id: string;
+  kpi_name: string;
+  category: string | null;
+  unit: string | null;
+  beneficiary_unit: string | null;
+  numerator_definition: string | null;
+  denominator_definition: string | null;
+  periodicity: string | null;
+  saturation_threshold_pct: number | null;
 }
 
-export interface CompatibilityResult {
-  kpi_a_id: string;
-  kpi_b_id: string;
-  scheme_a_id: string;
-  scheme_b_id: string;
-  compatibility_class: "DIRECT" | "TRANSFORMABLE" | "CONTEXTUAL" | "INCOMPATIBLE";
-  similarity_class: "HIGH" | "PARTIAL" | "EDGE_CASE" | "NONE";
-  similarity_score: number;
-  allow_direct_comparison: boolean;
-  checks: GateCheck[];
-  limitations: string[];
-  provenance_label: string;
+export interface DistrictSaturation {
+  lgd_code: string;
+  district_name: string;
+  state_code: string | null;
+  scheme_id: string;
+  kpi_id: string;
+  period: string;
+  coverage_pct: number | null;
+  numerator_value: number | null;
+  denominator_value: number | null;
+  coverage_gap: number | null;
+  saturation_threshold_pct: number;
+  is_saturated: boolean | null;
+  saturation_status:
+    | "SATURATED"
+    | "NEAR_SATURATION"
+    | "BELOW_SATURATION"
+    | "OVER_REPORTED"
+    | "INSUFFICIENT_DATA";
+  diff_from_saturation_pct: number | null;
+  gap_to_saturation_pct: number | null;
+  state_benchmark_pct: number | null;
+  national_benchmark_pct: number | null;
+  gap_from_state_benchmark_pct: number | null;
+  gap_from_national_benchmark_pct: number | null;
+  risk_level: "LOW" | "MODERATE" | "HIGH" | "CRITICAL" | "UNKNOWN";
+  data_flags: string[];
 }
 
-export interface RelationshipEdge {
-  edge_id: string;
-  scheme_a_id: string;
-  scheme_b_id: string;
-  scheme_a_name: string;
-  scheme_b_name: string;
-  kpi_a_id: string;
-  kpi_b_id: string;
-  compatibility_class: "DIRECT" | "TRANSFORMABLE" | "CONTEXTUAL" | "INCOMPATIBLE";
-  similarity_class: "HIGH" | "PARTIAL" | "EDGE_CASE" | "NONE";
-  similarity_score: number;
-  allow_direct_comparison: boolean;
-  relationship_type: string;
-  evidence: string;
-  limitations: string[];
-}
-
-export interface GapRow {
+export interface SaturationReport {
   scheme_id: string;
   scheme_name: string;
   kpi_id: string;
   kpi_name: string;
-  lgd_code: string;
-  geography_name: string;
-  state_code: string | null;
-  geography_level: string;
   period: string;
-  unit: string;
-  beneficiary_unit: string;
-  eligible_population: number | null;
-  actual_beneficiaries: number | null;
-  coverage_rate: number | null;
-  coverage_gap: number | null;
-  status: "VALID" | "UNAVAILABLE" | "ANOMALY_ACTUAL_EXCEEDS_ELIGIBLE" | "BLOCKED_UNIT";
-  quality_status: string;
-  dataset_version: string;
-  source_id: string;
-  note: string;
+  unit: string | null;
+  denominator_definition: string | null;
+  scope_state_code: string | null;
+  saturation_threshold_pct: number;
+  state_benchmark_pct: number | null;
+  national_benchmark_pct: number | null;
+  total_districts: number;
+  saturated_count: number;
+  near_saturation_count: number;
+  below_saturation_count: number;
+  insufficient_data_count: number;
+  risk_districts: DistrictSaturation[];
+  overperformers: DistrictSaturation[];
+  districts: DistrictSaturation[];
+  data_label: string;
 }
 
-export interface BenchmarkKPISlotContribution {
-  slot_id: string;
-  slot_label: string;
+export interface KPICompatibilityResult {
+  kpi_a_id: string;
+  kpi_b_id: string;
+  compatibility_class: "DIRECT" | "TRANSFORMABLE" | "CONTEXTUAL" | "INCOMPATIBLE";
+  allow_direct_comparison: boolean;
+  allow_subtraction: boolean;
+  checks: Record<string, boolean>;
+  reasons: string[];
+  method_version: string;
+}
+
+export interface RelationshipNode {
+  scheme_id: string;
+  scheme_name: string;
+  sector: string | null;
+  ministry: string | null;
+  beneficiary_unit: string | null;
+  saturation_threshold_pct: number;
+}
+
+export interface RelationshipEdge {
+  scheme_a_id: string;
+  scheme_b_id: string;
+  similarity_score: number;
+  edge_color: "RED" | "BLUE" | "YELLOW" | "NONE";
+  similarity_class: string;
+  direct_kpi_matches: number;
+  evidence: string[];
+  limitations: string[];
+  method_version: string;
+}
+
+export interface RelationshipResponse {
+  nodes: RelationshipNode[];
+  edges: RelationshipEdge[];
+  method_version: string;
+}
+
+export interface PredictionResponse {
+  status: "OK" | "INSUFFICIENT_HISTORY";
+  model_version: string;
+  scheme_id: string;
   kpi_id: string;
-  weight: number;
-  percentage_score: number | null;
-  status: "AVAILABLE" | "MISSING" | "UNAVAILABLE" | "ANOMALY";
-  note: string;
-}
-
-export interface BenchmarkPeerMatch {
-  peer_lgd_code: string;
-  peer_name: string;
-  peer_state_code: string | null;
-  peer_score: number;
-  score_delta: number;
-  is_local_peer: boolean;
-}
-
-export interface BenchmarkDistrictScore {
   lgd_code: string;
-  geography_name: string;
-  state_code: string | null;
-  composite_score: number | null;
-  available_kpi_count: number;
-  total_kpi_count: number;
-  weight_coverage_pct: number;
-  data_completeness_status: "COMPLETE" | "PARTIAL_DATA" | "INSUFFICIENT_DATA";
-  missing_kpis: string[];
-  anomaly_flags: string[];
-  local_benchmark: number | null;
-  national_benchmark: number | null;
-  gap_vs_local: number | null;
-  gap_vs_national: number | null;
-  benchmark_tier: string;
-  peer_matches: BenchmarkPeerMatch[];
-  contributions: BenchmarkKPISlotContribution[];
+  history: { period: string; value: number | null }[];
+  training_points?: number;
+  slope_per_period?: number;
+  metrics: {
+    holdout_period: string;
+    holdout_actual: number;
+    holdout_predicted: number;
+    mae: number;
+    rmse: number;
+  } | null;
+  forecast: {
+    step: number;
+    label: string;
+    predicted_value: number;
+    lower_95: number;
+    upper_95: number;
+  }[];
+  limitations: string[];
+  data_label: string;
 }
 
-export interface BenchmarkStateScore {
-  state_code: string;
-  state_name: string;
-  local_benchmark: number | null;
-  national_benchmark: number | null;
-  gap_vs_national: number | null;
-  scored_district_count: number;
-  total_district_count: number;
-  below_national_count: number;
-  status: "ABOVE_NATIONAL" | "BELOW_NATIONAL" | "INSUFFICIENT_DATA";
+export interface DataSubmissionSummary {
+  submission_id: number;
+  source_id: string;
+  dataset_version: string;
+  status: string;
+  row_count: number;
+  valid_row_count: number;
+  flagged_row_count: number;
+  rejected_row_count: number;
+  submitted_by: string;
+  reviewed_by: string | null;
+  created_at: string;
 }
 
-export interface BenchmarkResponse {
-  matrix_id: string;
-  matrix_name: string;
-  min_weight_coverage_pct: number;
-  national_benchmark: number | null;
-  local_benchmarks: Record<string, number>;
-  slots: { slot_id: string; slot_label: string; primary_kpi_id: string; weight: number }[];
-  states: BenchmarkStateScore[];
-  districts: BenchmarkDistrictScore[];
+export interface AuditEventItem {
+  event_id: number;
+  actor_id: string;
+  actor_role: string;
+  action: string;
+  resource_type: string;
+  resource_id: string | null;
+  outcome: string;
+  details: Record<string, unknown> | null;
+  created_at: string;
 }
-
