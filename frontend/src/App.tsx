@@ -6,6 +6,7 @@ import {
   createRoute,
   createRouter,
   RouterProvider,
+  useRouterState,
 } from "@tanstack/react-router";
 import {
   BarChart3,
@@ -37,6 +38,9 @@ function NavLabel({ children }: { children: ReactNode }) {
 
 function WorkbenchShell() {
   const { scope, setScope, loading, error } = useAuth();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+
+  if (pathname === "/") return <LandingPageView />;
 
   return (
     <div className="flex min-h-screen bg-[#F1F5F9] text-[#334155]">
