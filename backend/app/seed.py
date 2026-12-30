@@ -7,23 +7,79 @@ Why:
     and varying KPI units) to prove guardrails work.
 """
 
+from typing import NamedTuple
+
 from sqlalchemy.orm import Session
-from app.models import Geography, KPI, Observation, Scheme, SchemeKPI, User
+from app.models import DatasetPermission, Geography, KPI, Observation, Scheme, SchemeKPI, User
+
+READ_ONLY_DATASETS = ("catalog", "observations", "analytics")
+
+
+class DemoAccount(NamedTuple):
+    user_id: str
+    username: str
+    full_name: str
+    role: str
+    assigned_state_code: str | None = None
+    assigned_lgd_code: str | None = None
+
+
+DEMO_ACCOUNTS = {
+    account.username: account
+    for account in (
+        DemoAccount(user_id="u-admin", username="admin", full_name="Platform Admin", role="platform_admin"),
+        DemoAccount(user_id="u-central", username="central", full_name="Central Analyst", role="central_analyst"),
+        DemoAccount(user_id="u-contrib-rj", username="contrib_rj", full_name="Rajasthan Contributor", role="state_data_contributor", assigned_state_code="RJ"),
+        DemoAccount(user_id="u-analyst-rj", username="analyst_rj", full_name="Rajasthan Analyst", role="state_analyst", assigned_state_code="RJ"),
+        DemoAccount(user_id="u-viewer-jpr", username="viewer_jpr", full_name="Jaipur Viewer", role="district_viewer", assigned_state_code="RJ", assigned_lgd_code="0812"),
+    )
+}
+
+
+def is_demo_account(user: User) -> bool:
+    """Only active, unchanged seed identities may use the local switcher."""
+    account = DEMO_ACCOUNTS.get(user.username)
+    return bool(
+        account
+        and user.is_active
+        and user.user_id == account.user_id
+        and user.role == account.role
+        and user.assigned_state_code == account.assigned_state_code
+        and user.assigned_lgd_code == account.assigned_lgd_code
+    )
+
+
+def _ensure_default_permissions(db: Session) -> None:
+    """Keep existing demo accounts read-only unless explicitly granted more."""
+    for user in db.query(User).filter(User.role != "platform_admin").all():
+        existing = {
+            permission.dataset_key
+            for permission in db.query(DatasetPermission)
+            .filter(DatasetPermission.user_id == user.user_id)
+            .all()
+        }
+        for dataset_key in READ_ONLY_DATASETS:
+            if dataset_key not in existing:
+                db.add(
+                    DatasetPermission(
+                        user_id=user.user_id,
+                        dataset_key=dataset_key,
+                        can_read=True,
+                        can_edit=False,
+                        can_add=False,
+                        changed_by="system-seed",
+                    )
+                )
+    db.commit()
 
 
 def seed_database(db: Session) -> None:
     """Idempotently populate reference entities, users, and synthetic observations."""
     if db.query(Scheme).first() is not None:
+        _ensure_default_permissions(db)
         return
 
-    # Demo users for all 5 PRD roles (local/dev simulation)
-    users = [
-        User(user_id="u-admin", username="admin", full_name="Platform Admin", role="platform_admin"),
-        User(user_id="u-central", username="central", full_name="Central Analyst", role="central_analyst"),
-        User(user_id="u-contrib-rj", username="contrib_rj", full_name="Rajasthan Contributor", role="state_data_contributor", assigned_state_code="RJ"),
-        User(user_id="u-analyst-rj", username="analyst_rj", full_name="Rajasthan Analyst", role="state_analyst", assigned_state_code="RJ"),
-        User(user_id="u-viewer-jpr", username="viewer_jpr", full_name="Jaipur Viewer", role="district_viewer", assigned_state_code="RJ", assigned_lgd_code="0812"),
-    ]
+    users = [User(**account._asdict()) for account in DEMO_ACCOUNTS.values()]
     db.add_all(users)
 
     # Geographies (Synthetic LGD-style hierarchy)
@@ -211,3 +267,4 @@ def seed_database(db: Session) -> None:
         )
 
     db.commit()
+    _ensure_default_permissions(db)

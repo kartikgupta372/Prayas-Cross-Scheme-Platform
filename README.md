@@ -1,112 +1,78 @@
 # PRAYAS Scheme Intelligence
 
-An analytical layer built on top of PRAYAS concepts to help analysts compare government schemes, check KPI compatibility, track district saturation/risk, forecast trends, and govern data updates.
+Local prototype for exploring scheme coverage using synthetic demo observations. It is not connected to live PRAYAS data, city feeds, or an institutional identity provider.
 
-> **Note:** All sample data in this repository is **synthetic demo data** (`MGNREGA`, `PMAY-G`, `JJM`, `PM-KISAN`) for development and testing. It is not connected to live PRAYAS data.
+## Start the demo on Windows
 
----
+Double-click **Start-Demo.cmd** in the project folder. For a terminal already in frontend, use **npm run demo**. Keep the terminal open and use the address directly under "Verified local demo". The launcher checks the sign-in mode of its own backend and its Vite proxy before printing this URL. An existing tab may still point at a different backend.
 
-## Project Structure
+The sign-in page requests the active demo accounts. Choose a role and press Development sign-in. If the page says access is disabled, switch to the newly printed URL. A standalone API defaults to disabled. A 403 for an unlisted account or a restricted action is an expected denial. Keep demo access on loopback and synthetic data only.
 
-- `backend/` — FastAPI + SQLAlchemy backend (SQLite for local dev, PostgreSQL-ready via Alembic).
-- `frontend/` — React + TypeScript + Vite web interface (Tailwind CSS + Recharts).
-- `Documents/` — Product requirements (`prd.md`), system specs (`spec.md`), workflows (`workflow.md`), phase-wise plan (`phase-wise.md`), and status (`status.md`).
+## Analyst workflows
 
----
+- Filter and rank reported coverage in the dashboard. Drill into a district from either explorer, compare compatible KPIs, adjust a forecast and export scenario results.
+- District analysis supports historical readings, median deviations, reporting flags and scoped CSV export. Benchmarks expose weights, missing slots, denominator gaps and peer evidence.
+- Relationships shows candidate pairs, indicator evidence and analyst reviews. Model evaluation compares a trend with a last-observed baseline using chronological holdouts.
+- Data quality tracks missing, stale, duplicate and flagged observations. The catalog lists KPI definitions and source versions. Data review supports staging, independent approval or rejection and audit history. Administrators manage access and preview new synthetic scheme definitions.
 
-## How to Run
+See [Pilot guide](Documents/pilot.md) for verification, role exercises, recovery, and release conditions.
 
-### 1. Run the Backend
+## Run locally
 
-Open a terminal in `backend/`:
+For the synthetic demo, use one terminal from the repository root after installing the backend virtual environment and frontend dependencies.
 
 ```powershell
+npm --prefix frontend run demo
+```
 
+If your terminal is already in frontend, run `npm run demo`. Open the **Local** URL printed by Vite and select Development sign-in. Vite starts at port 5173 and moves to the next free port if needed. The demo API uses a dynamically assigned loopback port and a separate synthetic database (backend/demo-local.db). Demo access applies only to this process. Stop both services with Ctrl+C.
 
-# Start the FastAPI server
+For separate processes use the steps below.
+
+### Standalone API for development
+
+From `backend/`, enable the development-only role switch explicitly and start FastAPI:
+
+```powershell
+$env:ALLOW_DEMO_ROLE_SWITCH = "true"
 .\.venv\Scripts\uvicorn.exe app.main:app --reload
 ```
 
-- API base URL: `http://127.0.0.1:8000`
-- Interactive API docs: `http://127.0.0.1:8000/docs`
-- Health check: `http://127.0.0.1:8000/health`
+Demo role switching is disabled by default. It issues development JWTs only and is not production authentication.
 
-### 2. Run the Frontend
+- API: `http://127.0.0.1:8000`
+- OpenAPI: `http://127.0.0.1:8000/docs`
+- Health: `http://127.0.0.1:8000/health`
 
-Open a second terminal in `frontend/`:
+### Standalone Vite client for port 8000
+
+From `frontend/`:
 
 ```powershell
 npm run dev
 ```
 
-Open the URL shown in the terminal (usually `http://localhost:5173`).
+Open the URL printed by that terminal. This separate client uses port 8000. Use the combined demo above for automatic API ports.
 
-### 3. Run Tests & Build Checks
+## Validation
 
-```powershell
-# Backend tests (from project root)
-backend\.venv\Scripts\pytest.exe backend\tests\test_model_phases.py -v
-
-# Frontend production build check (from project root)
-npm --prefix frontend run build
-```
-
-### 4. Database Migrations (Alembic — PostgreSQL/SQLite)
-
-From `backend/`:
+From the repository root:
 
 ```powershell
-.\.venv\Scripts\alembic.exe revision --autogenerate -m "initial phase 1-4 schema"
-.\.venv\Scripts\alembic.exe upgrade head
+Set-Location backend
+.\.venv\Scripts\python.exe -m pytest -q
+
+Set-Location ..\frontend
+npm run build
 ```
 
----
+For optional institutional API verification, see [identity configuration](backend/identity.md). Development sessions use a process-specific signing key by default. A restart invalidates them. The browser clears its in-memory session and query cache on expiry or an authenticated 401.
 
-## Features & Basic User Manual
+Run python evaluate_forecasts.py in the backend environment to evaluate synthetic quarterly history. The script uses an isolated in-memory database. Only reported, valid values in the 0â€“100% range qualify. Four usable quarters are required for the three-point minimum fit and one later holdout.
 
-### 1. Saturation & Risk Analysis (Phase 3 — PRD 1a, 1b, 1c)
+## Data and production limits
 
-- **Tab:** `Saturation & Risk (1a/1b/1c)`
-- **What it does:** Checks whether districts have reached a scheme's saturation point (default `95%`), highlights lowest-performing **risk districts**, and lists **overperformers** nearing or at saturation.
-- **How to use:**
-  1. Choose a **Scheme** (`MGNREGA`, `PMAY-G`, `JJM`, `PM-KISAN`).
-  2. Optionally filter by **State** (`RJ`, `MP`, `OD`) or keep **All India (National)**.
-  3. Adjust the **Saturation Threshold** slider (`50%`–`100%`).
-  4. Review the bar chart, **1b. Risk Districts** table, and **1c. Overperformers** table.
-  5. Missing values remain `INSUFFICIENT_DATA` (never turned into `0%`), and values above `100%` are flagged as `OVER_REPORTED`.
-
-### 2. KPI Comparability & Relationships (Phase 2)
-
-- **Tab:** `Comparability & Relationships`
-- **What it does:** Deterministically checks whether two KPIs can be safely compared and classifies scheme pairs into 4 edge states:
-  - `RED` — Highly comparable
-  - `BLUE` — Partially comparable
-  - `YELLOW` — Edge-case similarity
-  - `NONE` — Not similar
-- **How to use:**
-  1. Pick two KPIs in the **Deterministic KPI Comparability Gate** dropdowns to see if they are `DIRECT`, `TRANSFORMABLE`, `CONTEXTUAL`, or `INCOMPATIBLE` and why.
-  2. Review the **Scheme Relationship Matrix** below for evidence on each pair.
-
-### 3. Baseline Forecasting (Phase 4)
-
-- **Tab:** `Baseline Forecast`
-- **What it does:** Runs a transparent linear-trend baseline forecast using chronological holdout validation (no random splits).
-- **How to use:**
-  1. Open the tab to view the holdout period `MAE`/`RMSE`, predicted values for upcoming horizons (`T+1`, `T+2`), 95% uncertainty range, and model limitations.
-
-### 4. Schemes Registry (Phase 1)
-
-- **Tab:** `Schemes Registry`
-- **What it does:** Lists registered schemes, sector, beneficiary unit, and each scheme's configured saturation threshold.
-
-### 5. Governance & Flexible Data Ingestion (Phase 1)
-
-- **Tab:** `Governance & Ingestion`
-- **What it does:** Provides server-enforced demo RBAC, zero-preassumption JSON data ingestion (accepts partial/blank fields and preserves unmapped columns), staging/approval workflow, and an append-only audit log.
-- **How to use:**
-  1. Pick a demo role (e.g., `Platform Admin`, `State Contributor`, `District Viewer`) and click **Sign In** (issues a JWT from FastAPI).
-  2. Edit or paste a JSON array of records (missing/`"N/A"` values stay `NULL`, extra fields are preserved).
-  3. Click **Validate & Stage Submission** to see `valid / flagged / rejected` counts.
-  4. As an authorized role (`platform_admin`, `central_analyst`, or `state_analyst`), click **Approve** in the **Staging & Approval Queue** to publish valid/flagged rows.
-  5. Inspect the **Append-Only Audit Log** to verify every login, submission, and approval event.
-  6. _Tip:_ Try submitting as `District Viewer` to verify server-side `403 Forbidden` enforcement.
+- Seeded scheme, KPI and geography observations are synthetic; official source verification and live ingestion are not implemented.
+- The available geography granularity is district, not city.
+- Permission checks are enforced by FastAPI for supported datasets and geographic scope. Production login/session hardening, SSO, database row-level security, and policy review are still required.
+- See `Documents/prd.md`, `Documents/spec.md`, and `Documents/status.md` for requirements and current status.

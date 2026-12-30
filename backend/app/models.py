@@ -221,6 +221,28 @@ class User(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
 
+class DatasetPermission(Base):
+    """Explicit per-user permissions for a named dataset."""
+
+    __tablename__ = "dataset_permissions"
+    __table_args__ = (
+        UniqueConstraint("user_id", "dataset_key", name="uq_user_dataset_permission"),
+    )
+
+    permission_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[str] = mapped_column(
+        String(64), ForeignKey("users.user_id"), nullable=False, index=True
+    )
+    dataset_key: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    can_read: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    can_edit: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    can_add: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    changed_by: Mapped[str] = mapped_column(String(64), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, nullable=False
+    )
+
+
 class AuditEvent(Base):
     """Append-only audit trail for governance and security traceability."""
 

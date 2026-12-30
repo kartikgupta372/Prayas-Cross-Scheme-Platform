@@ -66,9 +66,19 @@ Read and maintain the `Documents/` folder in this logical order:
 | **D3** | **2D Interactive Relationship Graph & Comparability Matrix** | Phase 0 | Frontend Graph + Matrix View, `/api/v1/relationships` | React Flow 2D graph with Red/Blue/Yellow/No-line semantics, node/edge evidence drawers, and accessible sortable table fallback |
 | **D4** | **Beneficiary Coverage & Gap Analysis Engine** | Phase 0 | `backend/app/services/gaps.py`, `/api/v1/gaps` | Enforces denominator `> 0`; missing denominator returns `UNAVAILABLE` (not `0`); `actual > eligible` flagged as `ANOMALY_ACTUAL_EXCEEDS_ELIGIBLE` |
 | **D5** | **Realistic Flagship Seed Dataset & CLI** | Phase 0 | `backend/app/seed.py` | Models MGNREGA, PMAY-G, PM-KISAN, Jal Jeevan Mission across Rajasthan, MP, Odisha with intentional messy edge cases (missing denominators, unequal KPIs, LGD level mismatches, anomalies) |
-| **D6** | **Server-Side RBAC & Geographic Scope Auth** | Phase 0 | `backend/app/auth.py`, `/api/v1/auth/demo-token` | JWT auth enforcing 5 roles + State/District LGD scope on every API route; demo switcher strictly gated by env flag |
+| **D6** | **Server-Side Authorization & Geographic Scope** | Phase 0 | `backend/app/auth.py`, `/api/v1/auth/demo-token` | Protected reads and writes enforce dataset grants plus State/District scope; demo sign-in is disabled by default |
 | **D7** | **PRAYAS Core Parity Modules** | Phase 1 | Frontend + FastAPI Core Routes | National overview, sector/ministry/scheme explorers, LGD drill-down maps, time-series, and data-due/quality alerts |
 | **D8** | **Governed Data Ingestion & Approval Pipeline** | Phase 2 | Backend Staging + Governance UI | Immutable raw snapshots, 7-state submission/approval workflow, duplicate checks, audit log, Parichay/SSO integration |
 | **D9** | **Context/Confounder & ML Forecasting Layer** | Phases 4–6 | Python ML/Stats Services | Confounder-adjusted analysis, chronological time-series validation, model registry, uncertainty bands, analyst feedback queue |
 | **D10** | **Pilot Readiness, Security & UAT Package** | Phase 7 | Deployment + Security Review | Non-prod government environment deployment, RBAC penetration tests, expert sign-off, production checklist |
+| **D11** | **Four-Page Scheme/State Workbench** | Current redesign | `frontend/src/App.tsx`, `frontend/src/components/ExplorerPages.tsx` | Home, scheme-first explorer, state-first explorer and Settings; scheme-vs-scheme compatibility label; median markers; client-side forecast scenario; synthetic/district provenance |
+| **D12** | **Admin Dataset Permission Management** | Current redesign | `backend/app/models.py`, `/api/v1/admin/users`, `frontend/src/components/AdminSettings.tsx` | Admin-only account/grant management; read-only regular defaults; edit/add require grants; audit changes; role/geographic scope is still server-enforced |
+
+## 4. Confirmed redesign decisions
+
+- Comparison basis: **scheme vs. scheme**. A KPI compatibility result controls whether direct comparison/arithmetic is permitted.
+- Forecast what-if: client-side adjustment over fetched historical/baseline data; no new backend endpoint or persisted scenario.
+- Available data: synthetic district observations only; do not describe them as live or city-level. Use real scheme identities, label simulated values.
+- Missing data: preserve source `NULL`; display median of same-state peers for that scheme/KPI/period, falling back to scheme peers; render with a black outlined marker and page legend. If peers are unavailable, display unavailable.
+- Original handwritten note point 7 was blank. It remains unspecified; do not infer a feature.
 

@@ -68,6 +68,8 @@ Analysts need a consistent way to move from scheme-level monitoring to evidence-
 
 A role label in the frontend is not sufficient security. Production authorization must be enforced by trusted server/API and database policies. Public self-registration must be disabled unless formally approved.
 
+Dataset permissions are explicit (`read`, `edit`, `add`) and scoped to a dataset. New regular accounts receive read-only grants for the catalog, observations and analytics; they receive no edit/add grants. Only a platform administrator can provision accounts or change grants. Administrator access is a separate, fixed privilege set and cannot be granted through the regular-user permission editor. Permission changes and account creation are audit events.
+
 ## 7. Functional requirements
 
 ### 7.1 PRAYAS Core — must be retained
@@ -159,6 +161,22 @@ A role label in the frontend is not sufficient security. Production authorizatio
 - Model registry, run history, dataset lineage and reproducible results.
 - Audit events for login, access, data submission/edit/approval, model runs, role changes and exports.
 
+### 7.4 Four-page analyst and admin experience
+
+1. **Home dashboard:** scheme and State/UT filters; latest available district readings, each paired with its state average. The current source has no city-level or live readings, so the interface must not call district values city readings or imply live ingestion. Synthetic values must carry a visible synthetic-data label.
+2. **Scheme explorer:** select a real government scheme, then a State/UT; show supported districts and line/bar comparison views. Scheme-vs-scheme comparison uses the KPI compatibility result. Incompatible or non-direct measures may be shown only as contextual, with subtraction and impact claims blocked. Simulated values are individually traceable as synthetic.
+3. **State explorer:** reuse the scheme explorer controls and charts, but open with a selected state and state-first filters.
+4. **Settings (admin only):** provision regular users, assign read/edit/add grants by dataset, and review permission audit events. The navigation item and every API operation are server-protected; frontend hiding is not an authorization control.
+
+Keep headings, control labels, metric/unit labels, provenance, loading/error states, and accessibility text. Remove descriptive paragraphs that do not help navigation or interpretation.
+
+### 7.5 Missing-data display and forecast scenario
+
+- Preserve source observations as `NULL`. For display only, fill a missing district value with the median of non-missing peers in the same state and scheme; if that peer group has no values, use the scheme-wide median for the same KPI and period. If no peers exist, show unavailable rather than a fabricated value.
+- Mark imputed values with a black outlined box and show a one-line legend on every page containing imputed values. Preserve an explicit imputed/source-missing flag in the view model; never feed the display-only value into source records or training data.
+- Flag reported outliers separately; do not silently replace or clip them.
+- Forecast interaction is a client-side what-if overlay on the fetched, versioned baseline forecast. Dragging the slope control changes only scenario points and uncertainty bounds in the browser; it does not persist data or call a new forecast endpoint.
+
 ## 8. Key data entities
 
 - Scheme, Ministry/Department, Sector, Theme.
@@ -180,7 +198,7 @@ A role label in the frontend is not sufficient security. Production authorizatio
 - Align geography codes and reporting periods before comparison.
 - Keep original values and definitions immutable; derived values must cite their transformations.
 - Label correlation as association, not impact. Use causal language only when a suitable study design supports it.
-- Show missing data as missing; do not silently turn it into zero.
+- Preserve missing source data as `NULL`; presentation may apply the explicitly marked median-imputation rule in Section 7.5, but may not overwrite source values or silently turn them into zero.
 
 ## 10. Non-functional requirements
 
@@ -208,6 +226,11 @@ A role label in the frontend is not sufficient security. Production authorizatio
 11. Data updates are validated, approved and versioned; no silent overwrites.
 12. Model predictions expose model version, evaluation and uncertainty.
 13. Build, typecheck, route checks and key interaction tests pass before any release is called verified.
+14. The primary navigation exposes exactly the four experiences in Section 7.4; Settings is unavailable to non-admin users and remains server-protected.
+15. No interface claims city-level or live data unless an approved source supplies that granularity and freshness metadata.
+16. Each missing displayed value uses the defined median peer group and black outlined marker; an empty peer group remains unavailable.
+17. A newly provisioned regular account can read but cannot edit/add until an administrator grants those actions; each grant change is present in the audit log.
+18. The forecast scenario slider changes client-side scenario values without mutating fetched history or server data.
 
 ## 12. Success measures
 
@@ -235,3 +258,9 @@ A role label in the frontend is not sufficient security. Production authorizatio
 - NIC, [PRAYAS](c) (page checked 29 Dec 2026; page shows last updated 02 Jun 2026).
 - [PRAYAS portal](https://prayas.nic.in/).
 - NIC Informatics, [Prayas — Pursuing Excellence in Governance](https://informatics.nic.in/uploads/pdfs/0647ac9d_23_26_eps_prayas_compressed.pdf), April 2021.
+
+## 15. Redesign decisions and source-note status
+
+- The earlier-requested comparison axes are confirmed as **scheme vs. scheme**. KPI compatibility remains authoritative; the view must identify contextual comparisons and block invalid direct arithmetic.
+- The original handwritten point 7 was left blank and remains unspecified. Do not infer or add a feature for it.
+- The currently available repository provides synthetic district-level scheme observations only. Real city feeds, live updates, and verified official scheme datasets have not been connected.

@@ -12,6 +12,15 @@ PRAYAS/source MIS remains the source of truth. The extension must not change ups
 
 ## 2. Navigation specification
 
+The primary application shell contains four pages:
+
+1. **Home dashboard:** scheme and State/UT filters; available district values paired with their state averages.
+2. **Scheme explorer:** scheme-first selection, State/UT drill-down, district charts, and scheme-vs-scheme comparison.
+3. **State explorer:** reuse the explorer components, with a selected state and state-first controls.
+4. **Settings:** administrator-only user provisioning, dataset read/edit/add grants, and permission audit events.
+
+Do not label district aggregates as city readings or synthetic seed observations as live data. Existing analytic modules may be composed within these pages, but must not add another top-level page.
+
 ### PRAYAS Core
 
 - National Overview
@@ -95,6 +104,7 @@ PRAYAS/source MIS remains the source of truth. The extension must not change ups
 ### Governance entities
 
 - `users`, `roles`, `scope_assignments`, `submissions`, `approvals`, `audit_events`.
+- `dataset_permissions` (`user_id`, `dataset_key`, `can_read`, `can_edit`, `can_add`, `changed_by`, `updated_at`), unique per user/dataset.
 - `datasets`, `model_registry`, `model_runs`, `predictions`, `analyst_feedback`.
 
 ## 4. KPI compatibility logic
@@ -192,8 +202,12 @@ These are proposed API routes; no live APIs are confirmed.
 - `POST /api/v1/data-submissions/{id}/approve`
 - `POST /api/v1/analyst-feedback`
 - `GET /api/v1/audit-events`
+- `GET /api/v1/admin/users`
+- `POST /api/v1/admin/users` (regular user only; read-only defaults)
+- `GET /api/v1/admin/users/{user_id}/permissions`
+- `PUT /api/v1/admin/users/{user_id}/permissions`
 
-Every endpoint must authenticate and enforce role/scope on the server side.
+All data/analytics endpoints authenticate and enforce dataset grants and geographic scope server-side. Admin routes require `platform_admin`. Permission updates replace the target regular user's dataset grants and write an append-only audit event. Demo-token issuance is disabled unless the local/development flag is explicitly enabled.
 
 ## 9. Security specification
 
@@ -202,10 +216,25 @@ Every endpoint must authenticate and enforce role/scope on the server side.
 - No public registration.
 - Role + geographic scope checks for every request.
 - Default deny.
+- New regular accounts receive read-only access to catalog, observations and analytics. No add/edit permission is implied by role. Only platform administrators can grant dataset-level read/edit/add access. Platform-admin privileges are separate and cannot be changed through the regular-user permission editor.
+- Reads require an explicit dataset read grant. Submission requires `observations.add`; publication/approval requires `observations.edit`. Geographic checks remain independent and apply even when a dataset permission is granted.
+- Account provisioning and permission changes are audit logged with before/after grants.
 - Database access policies and server-side checks.
 - Audit authentication, authorization failures, data updates, approvals, exports and model runs.
 - Separate demo access from real institutional identity.
 - Use only synthetic demo data until approved data access is granted.
+
+## 12. Missing observations and forecast scenario
+
+- Preserve source values as `NULL`. For display only, fill a missing district value with the median of non-missing same-state peers for that scheme/KPI/period; if none exist, use the scheme-wide median for the same KPI/period. If neither group has values, render unavailable.
+- Render imputed values with a black outlined marker and a one-line page legend. Never write display imputations into source observations or use them as training values. Preserve reported outliers and visually flag them for review.
+- The forecast what-if interaction changes a client-side scenario slope over fetched baseline history/forecast. It does not update backend data and does not require a new forecast endpoint.
+- Chart comparison axes are **scheme vs. scheme**. Display the deterministic KPI compatibility class; block difference/ratio operations unless the gate explicitly allows direct comparison. Label contextual comparisons.
+
+## 13. Source-note decisions
+
+- Handwritten note point 7 was blank and remains unspecified; do not infer scope.
+- The current seed dataset is synthetic and district-level. No live city-level source is configured.
 
 ## 10. Operational states
 

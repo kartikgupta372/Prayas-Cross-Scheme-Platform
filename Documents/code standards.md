@@ -74,6 +74,9 @@ Never subtract counts with different units or populations. Never compare a benef
 - Validate every request server-side.
 - Authenticate using the approved institutional identity provider.
 - Authorize by role AND geographic scope on every API request.
+- Treat dataset action grants (`read`, `edit`, `add`) separately from role names; roles do not imply write access.
+- Provision regular accounts read-only. Only a platform administrator may grant dataset-level edit/add access; protect administrator privileges from regular-user grant editing.
+- Audit account creation and before/after permission changes. Enforce grants server-side; frontend hiding is not security.
 - Enforce state/district scope in database queries or row-level security; do not rely on frontend filters.
 - Default deny; least privilege.
 - Disable public signup unless formally approved.

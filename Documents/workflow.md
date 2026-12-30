@@ -56,7 +56,7 @@ Stages and recommended outputs:
 | Publish | Immutable approved version and lineage |
 | Monitor | Freshness, due date, anomaly and quality alerts |
 
-Missing values remain missing. They must not silently become zero. Outliers are flagged for verification, not automatically deleted.
+Source values remain `NULL`; they must not silently become zero. A missing district value may be median-imputed for display only using same-state peers for that scheme/KPI/period, falling back to scheme-wide peers; if no peers exist, display unavailable. Use a black outlined marker and page legend for every imputed value. Never persist imputation into source observations or training data. Outliers are flagged for verification, not automatically deleted.
 
 ## 4. PRAYAS Core analyst workflow
 
@@ -127,26 +127,40 @@ Missing values remain missing. They must not silently become zero. Outliers are 
 - Frontend filters improve UX but are never the security boundary.
 - Public registration is disabled.
 
-## 10. Suggested permission matrix
+### Administrator provisioning and grant changes
 
-| Action | Platform Admin | Central Analyst | State Data Contributor | State Analyst | District Viewer |
-|---|---:|---:|---:|---:|---:|
-| View national overview | Yes | If granted | No by default | No by default | No |
-| View assigned state data | Yes | If granted | Assigned state | Assigned state | Assigned district only |
-| Submit data | Yes | If granted | Assigned state | No by default | No |
-| Approve submissions | Yes | If granted | No | If assigned reviewer | No |
-| Run approved analyses | Yes | If granted | Limited/optional | Assigned state | View only |
-| Manage users/roles | Yes | No | No | No | No |
-| View audit log | Yes | If granted | Own submissions only | Assigned scope if granted | No by default |
-| Export data | Policy-controlled | Policy-controlled | Own approved scope | Assigned scope | Restricted |
+1. A platform administrator provisions a regular account. The account receives read-only dataset grants for catalog, observations and analytics; audit, edit and add grants remain denied unless assigned.
+2. The administrator selects a dataset and changes `read`, `edit`, or `add` grants.
+3. The server verifies the caller is a platform administrator, rejects attempts to modify another administrator's grants, writes the grant set, and records before/after values in the append-only audit log.
+4. Every API checks both dataset grants and geographic scope. A regular role does not imply add/edit access.
+5. The Settings page is only a navigation convenience; the API is the security boundary.
 
-Final permissions must be approved by the platform/system owner and enforced on the server and database.
+## 10. Baseline permission matrix
 
-## 11. Scheme/KPI onboarding workflow
+| Access | Platform Admin | All regular users at creation |
+|---|---:|---:|
+| Catalog read | Yes | Yes |
+| Observation read | Yes | Yes, within geographic scope |
+| Analytics read | Yes | Yes, within geographic scope |
+| Audit read | Yes | No |
+| Dataset edit/add | Yes | No; admin grant required |
+| Manage accounts/grants | Yes | No |
+
+An administrator may grant regular-user dataset read/edit/add permissions. Geographic scope is always independently enforced. The demo identity switcher is disabled unless the local/development flag is explicitly enabled.
+
+## 11. Page and chart workflow
+
+1. Home filters the available district observations by scheme and State/UT and pairs each district with its state's average.
+2. Scheme Explorer selects a scheme first, then an optional state; State Explorer uses the same charts with a state-first default.
+3. Scheme comparison is the confirmed axis. The KPI compatibility service decides whether a direct comparison is allowed; contextual comparisons are not subtracted.
+4. Forecast scenario control adjusts the fetched baseline slope client-side. It is not persisted and is not an impact claim.
+5. UI copy remains limited to headings, metric/control labels, provenance, accessibility, and required caveats.
+
+## 12. Scheme/KPI onboarding workflow
 
 Scheme owner request → scheme/KPI definition → target population/eligibility → unit and formula approval → source-system API/data contract → test payload → quality rules → dashboard configuration → user testing → owner sign-off → activation → freshness/quality monitoring.
 
-## 12. Audit events
+## 13. Audit events
 
 Record, at minimum:
 - Authentication success/failure and session events.

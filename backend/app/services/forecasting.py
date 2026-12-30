@@ -1,120 +1,130 @@
-"""Transparent Time-Aware Baseline Forecasting Engine (Phase 4).
+"""Quarterly percentage trend for synthetic district KPIs."""
 
-Why:
-    Per PRD Section 7.2G and Phase-wise Priority Rule:
-    "Do not move to advanced deep learning merely because it is available.
-    A clear rule-based or statistical baseline is required first."
-    Time-series validation must preserve chronological order — never random split.
-
-How:
-    Uses a linear-trend (OLS) baseline with a chronological holdout window
-    to report MAE, RMSE, forecast horizon, uncertainty range (±1.96 × residual
-    std dev), model version, and explicit limitations.
-"""
-
+import hashlib
+import json
 import math
+import re
+from datetime import datetime, timezone
+from statistics import mean
 from typing import Any
+
+
+def _quarter(period: str) -> int:
+    year, quarter = period.split("-Q")
+    return 4 * int(year) + int(quarter) - 1
+
+
+def _fit(series: list[tuple[int, float]]) -> tuple[float, float]:
+    center = mean(x for x, _ in series)
+    level = mean(y for _, y in series)
+    spread = sum((x - center) ** 2 for x, _ in series)
+    slope = sum((x - center) * (y - level) for x, y in series) / spread
+    return slope, level - slope * center
 
 
 def forecast_series(
     points: list[dict[str, Any]],
     *,
     horizon: int = 2,
-    model_version: str = "linear-trend-baseline-v1.0",
+    model_version: str = "quarterly-trend-v2.0",
 ) -> dict[str, Any]:
-    """Produce a chronological holdout-evaluated forecast for a KPI series.
+    """Hold out the latest usable period, then refit on all valid history."""
+    if not 1 <= horizon <= 8:
+        raise ValueError("Expected a horizon of 1 to 8 quarters")
+    observations: dict[str, float] = {}
+    exclusions = []
+    seen = set()
+    for row in points:
+        period = row["period"]
+        value = row.get("value")
+        if not isinstance(period, str) or not re.fullmatch(r"[0-9]{4}-Q[1-4]", period):
+            raise ValueError("Expected YYYY-Q1 through YYYY-Q4")
+        if period in seen:
+            raise ValueError(f"Duplicate observation for {period}")
+        seen.add(period)
+        if value is None:
+            reason = "MISSING"
+        elif not math.isfinite(value) or not 0 <= value <= 100:
+            reason = "INVALID_PERCENTAGE"
+        elif row.get("quality_status", "VALID") != "VALID" or row.get("is_imputed"):
+            reason = "UNVERIFIED"
+        else:
+            observations[period] = float(value)
+            continue
+        exclusions.append({"period": period, "reason": reason})
 
-    Each item in ``points`` must contain ``{"period": str, "value": float | None}``.
-    Missing values are excluded rather than coerced to 0.
-    """
-    clean = [p for p in points if p.get("value") is not None]
-    if len(clean) < 3:
+    periods = sorted(observations)
+    result = {
+        "model_version": model_version,
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "review_status": "PENDING_REVIEW",
+        "feature_version": "calendar-quarter-v1",
+        "horizon": horizon,
+        "data_points": len(periods),
+        "input_digest": hashlib.sha256(json.dumps(observations, sort_keys=True).encode()).hexdigest(),
+        "excluded": sorted(exclusions, key=lambda item: item["period"]),
+    }
+    if len(periods) < 4:
         return {
+            **result,
             "status": "INSUFFICIENT_HISTORY",
-            "model_version": model_version,
-            "data_points": len(clean),
-            "message": "At least 3 non-missing chronological observations are required for baseline forecasting.",
+            "message": "Four valid quarters are required for training and independent evaluation.",
             "forecast": [],
             "metrics": None,
-            "limitations": ["Insufficient historical length for trend estimation or holdout evaluation."],
+            "limitations": ["At least three training values and one holdout are required."],
         }
 
-    # Chronological split: reserve last point as holdout when >= 4 points exist
-    if len(clean) >= 4:
-        train = clean[:-1]
-        test = clean[-1:]
-    else:
-        train = clean
-        test = []
-
-    def _fit_ols(series: list[dict[str, Any]]) -> tuple[float, float]:
-        n = len(series)
-        xs = list(range(n))
-        ys = [float(p["value"]) for p in series]
-        x_mean = sum(xs) / n
-        y_mean = sum(ys) / n
-        denom = sum((x - x_mean) ** 2 for x in xs)
-        if denom == 0:
-            return 0.0, y_mean
-        slope = sum((x - x_mean) * (y - y_mean) for x, y in zip(xs, ys)) / denom
-        intercept = y_mean - slope * x_mean
-        return slope, intercept
-
-    slope, intercept = _fit_ols(train)
-
-    metrics = None
-    if test:
-        pred_test = slope * len(train) + intercept
-        actual_test = float(test[0]["value"])
-        err = abs(actual_test - pred_test)
-        metrics = {
-            "holdout_period": test[0]["period"],
-            "holdout_actual": round(actual_test, 2),
-            "holdout_predicted": round(pred_test, 2),
-            "mae": round(err, 2),
-            "rmse": round(err, 2),
-        }
-
-    # Refit on all clean historical observations for forward forecast
-    full_slope, full_intercept = _fit_ols(clean)
-    n_full = len(clean)
-    residuals = [
-        float(clean[i]["value"]) - (full_slope * i + full_intercept)
-        for i in range(n_full)
-    ]
-    res_std = (
-        math.sqrt(sum(r * r for r in residuals) / max(1, n_full - 2))
-        if n_full > 2
-        else 0.0
-    )
-    margin = round(1.96 * res_std, 2)
-
-    forecast_points = []
-    for step in range(1, max(1, horizon) + 1):
-        idx = n_full - 1 + step
-        pred = full_slope * idx + full_intercept
-        # Clamp display bounds gently only for uncertainty documentation note
-        forecast_points.append(
-            {
-                "step": step,
-                "label": f"T+{step}",
-                "predicted_value": round(pred, 2),
-                "lower_95": round(pred - margin, 2),
-                "upper_95": round(pred + margin, 2),
-            }
-        )
-
-    return {
-        "status": "OK",
-        "model_version": model_version,
-        "training_points": n_full,
-        "slope_per_period": round(full_slope, 3),
-        "metrics": metrics,
-        "forecast": forecast_points,
-        "limitations": [
-            "Baseline linear trend assumes recent trajectory continues unchanged.",
-            "Does not model policy shocks, seasonal dips, or budget changes.",
-            "Uncertainty range is illustrative and based on small-sample residuals.",
-        ],
+    origin = _quarter(periods[0])
+    series = [(_quarter(period) - origin, observations[period]) for period in periods]
+    train = series[:-1]
+    test_x, actual = series[-1]
+    slope, intercept = _fit(train)
+    estimate = slope * test_x + intercept
+    error = round(abs(actual - estimate), 2)
+    metrics = {
+        "training_periods": periods[:-1],
+        "holdout_period": periods[-1],
+        "holdout_actual": actual,
+        "holdout_predicted": round(estimate, 2),
+        "holdout_steps": test_x - train[-1][0],
+        "mae": error,
+        "rmse": error,
+        "persistence_mae": round(abs(actual - train[-1][1]), 2),
+        "unit": "percentage points",
     }
 
+    slope, intercept = _fit(series)
+    n = len(series)
+    center = mean(x for x, _ in series)
+    spread = sum((x - center) ** 2 for x, _ in series)
+    rss = sum((y - slope * x - intercept) ** 2 for x, y in series)
+    residual_sd = math.sqrt(rss / (n - 2))
+    forecast = []
+    for step in range(1, horizon + 1):
+        x = test_x + step
+        year, quarter = divmod(origin + x, 4)
+        predicted = slope * x + intercept
+        margin = 1.96 * residual_sd * math.sqrt(1 + 1 / n + (x - center) ** 2 / spread)
+        forecast.append({
+            "step": step,
+            "label": f"T+{step}",
+            "period": f"{year:04}-Q{quarter + 1}",
+            "predicted_value": round(predicted, 2),
+            "outside_range": not 0 <= predicted <= 100,
+            "lower_95": round(predicted - margin, 2),
+            "upper_95": round(predicted + margin, 2),
+        })
+    return {
+        **result,
+        "status": "OK",
+        "training_points": n,
+        "training_periods": periods,
+        "slope_per_period": round(slope, 3),
+        "metrics": metrics,
+        "forecast": forecast,
+        "limitations": [
+            "One holdout gives limited evidence. MAE and RMSE coincide for one error.",
+            "Linear extrapolation may exceed 100% and ignores policy changes and seasonality.",
+            "Illustrative normal prediction intervals may underestimate small-sample uncertainty.",
+        ],
+    }

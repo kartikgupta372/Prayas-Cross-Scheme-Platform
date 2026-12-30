@@ -4,37 +4,33 @@
 
 This document distinguishes **what is visible in the current prototype scaffold** from the **recommended target architecture**. A dependency being installed does not mean that a production backend or integration is implemented.
 
-## 2. Current prototype stack (observed from project changes)
+## 2. Current repository stack
 
 | Layer | Current / scaffold evidence | Status |
 |---|---|---|
-| App framework | TanStack Start project scaffold with TanStack Router | Present in scaffold; routes incomplete |
-| UI | React + TypeScript | Present |
-| Styling | Tailwind CSS v4 plus project CSS | Present |
-| UI primitives | Radix UI / shadcn-style components | Present in starter/project |
-| 3D visualization | `three`, `@react-three/fiber`, `@react-three/drei`, `@types/three` | Added to dependencies; graph component written, build errors reported |
-| Charts | Recharts | Used by analytics component |
-| Icons | lucide-react | Used by components |
-| Client data state | React state/context and TanStack Query dependency | Prototype-level; no authoritative API data source |
-| Notifications | Sonner | Dependency/components present |
-| Package manager | Bun lockfile (`bun.lock`) | Present |
-| Backend/API | RestFull Api  & GraphQl |  production-ready |
-| Database | Not confirmed | Not implemented/verified |
-| Authentication | Demo role selector only | Not real authentication |
-| Authorization | Client-side demo scope helpers | Not server/database enforcement |
-| PRAYAS integration | No live connector confirmed | Mock/synthetic data only |
+| App framework | Vite + React 19 + TypeScript | Current SPA |
+| Styling | Tailwind CSS v4, shadcn Base UI primitives, Geist Variable sans-serif | Current |
+| Charts | Bklit line/bar chart sources for scheme comparison and forecast; Recharts remains in a legacy view | Current and legacy |
+| Client data state | TanStack Query + React context | API-backed prototype |
+| API | FastAPI under `backend/app/` | Current local service |
+| ORM/database | SQLAlchemy; SQLite local, PostgreSQL target | Current local schema and seeded data |
+| Migrations | Alembic | Migration history previously empty; permission table migration added |
+| Authentication | FastAPI JWT demo-token endpoint | Development-only; demo role switching disabled by default |
+| Authorization | Server-checked dataset read/edit/add grants and geography scope | Dataset grants are audited; institutional SSO is not connected |
+| Data | Four real scheme identities with synthetic observations and synthetic LGD-style geographies | No approved live PRAYAS feed or city-level readings |
+| Package manager | npm | `frontend/package-lock.json` |
 
-### Current code areas observed
+### Current UI and data behavior
 
-- `src/components/prayas/analytics.tsx`
-- `src/components/prayas/common.tsx`
-- `src/components/prayas/context.tsx`
-- `src/components/prayas/drawers.tsx`
-- `src/components/prayas/graph.tsx`
-- `src/components/prayas/shell.tsx`
-- `src/lib/prayas-data.ts`
-- `src/styles.css`
-- `roadmap.md`
+- Four primary pages: Home dashboard, Scheme Explorer, State Explorer, and administrator-only Settings.
+- Signed-in pages use a responsive, full-width shell adapted from the Watermelon Medesk dashboard registry; no clinic demo content or remote profile assets are retained.
+- Scheme comparison and forecast use Bklit chart sources; explorer charts are loaded on demand. District observations use the adapted data-table component, with concise data notes and explicit API error states.
+- The UI uses Geist Variable throughout; the requested serif font dependency was removed.
+- Comparison axis confirmed as scheme vs. scheme; direct arithmetic remains subject to the backend KPI compatibility gate.
+- Missing source values remain `NULL`; view-only values use the same-state/scheme-peer median with an outlined marker. Imputations do not enter writes or model training.
+- Forecast what-if slope changes are calculated client-side over the fetched baseline; no new backend endpoint is required.
+- Development JWTs are held in memory by the frontend and cleared on reload/sign-out. Production authentication must use an approved identity provider and secure session design.
+- City/live data, official source verification and production identity integration remain dependencies, not implemented capabilities.
 
 ## 3. Recommended target architecture
 

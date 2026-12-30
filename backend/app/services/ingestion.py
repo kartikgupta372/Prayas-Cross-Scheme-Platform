@@ -267,6 +267,6 @@ def publish_validated_rows(
         db.add(obs)
         inserted += 1
 
-    db.commit()
+    db.flush()
     return inserted
 

@@ -13,6 +13,32 @@ export interface DemoUserOption {
   role: string;
 }
 
+export interface Geography {
+  lgd_code: string;
+  name: string;
+  level: string;
+  parent_lgd_code: string | null;
+  state_code: string | null;
+  is_synthetic: boolean;
+}
+
+export interface AdminUser {
+  user_id: string;
+  username: string;
+  full_name: string;
+  role: string;
+  assigned_state_code: string | null;
+  assigned_lgd_code: string | null;
+  is_active: boolean;
+}
+
+export interface DatasetPermission {
+  dataset_key: string;
+  can_read: boolean;
+  can_edit: boolean;
+  can_add: boolean;
+}
+
 export interface Scheme {
   scheme_id: string;
   scheme_name: string;
@@ -130,11 +156,13 @@ export interface RelationshipResponse {
 
 export interface PredictionResponse {
   status: "OK" | "INSUFFICIENT_HISTORY";
+  message?: string;
+  data_points?: number;
   model_version: string;
   scheme_id: string;
   kpi_id: string;
   lgd_code: string;
-  history: { period: string; value: number | null }[];
+  history: { period: string; value: number | null; quality_status: string }[];
   training_points?: number;
   slope_per_period?: number;
   metrics: {
@@ -145,6 +173,7 @@ export interface PredictionResponse {
     rmse: number;
   } | null;
   forecast: {
+    period: string;
     step: number;
     label: string;
     predicted_value: number;

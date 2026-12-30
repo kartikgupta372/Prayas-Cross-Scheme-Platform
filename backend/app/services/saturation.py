@@ -65,10 +65,14 @@ def evaluate_district_saturation(
         if denominator_value <= 0:
             data_flags.append("NON_POSITIVE_DENOMINATOR")
         else:
-            coverage_gap = round(denominator_value - numerator_value, 2)
+            if 0 <= numerator_value <= denominator_value:
+                coverage_gap = round(denominator_value - numerator_value, 2)
             if numerator_value > denominator_value:
                 data_flags.append("ACTUAL_EXCEEDS_ELIGIBLE")
 
+    if effective_pct is not None and effective_pct < 0:
+        data_flags.append("NEGATIVE_COVERAGE")
+        effective_pct = None
     if effective_pct is None:
         return {
             "lgd_code": lgd_code,
@@ -96,7 +100,7 @@ def evaluate_district_saturation(
 
     if effective_pct > 100.0:
         status = "OVER_REPORTED"
-        is_saturated = True
+        is_saturated = None
         if "ACTUAL_EXCEEDS_ELIGIBLE" not in data_flags:
             data_flags.append("COVERAGE_ABOVE_100_PCT")
     elif effective_pct >= saturation_threshold_pct:
@@ -136,7 +140,7 @@ def compute_saturation_report(
     saturation_threshold_pct: float = 95.0,
 ) -> dict[str, Any]:
     """Build PRD 1a/1b/1c summary: saturation counts, risk districts, and overperformers."""
-    valid = [r for r in records if r["coverage_pct"] is not None]
+    valid = [r for r in records if r["coverage_pct"] is not None and 0 <= r["coverage_pct"] <= 100]
     national_avg = (
         round(sum(r["coverage_pct"] for r in valid) / len(valid), 2)
         if valid
@@ -144,7 +148,7 @@ def compute_saturation_report(
     )
 
     scoped = [r for r in records if (state_code is None or r["state_code"] == state_code)]
-    scoped_valid = [r for r in scoped if r["coverage_pct"] is not None]
+    scoped_valid = [r for r in scoped if r["coverage_pct"] is not None and 0 <= r["coverage_pct"] <= 100]
     state_avg = (
         round(sum(r["coverage_pct"] for r in scoped_valid) / len(scoped_valid), 2)
         if scoped_valid
@@ -165,7 +169,7 @@ def compute_saturation_report(
         )
 
         # Risk factor classification (PRD 1b)
-        if pct is None:
+        if pct is None or pct > 100:
             risk_level = "UNKNOWN"
         elif r["gap_to_saturation_pct"] >= 25.0:
             risk_level = "CRITICAL"
@@ -189,7 +193,7 @@ def compute_saturation_report(
 
     # 1b: Risk districts — lowest percentages first with gap from saturation
     risk_districts = sorted(
-        [r for r in enriched if r["coverage_pct"] is not None],
+        [r for r in enriched if r["coverage_pct"] is not None and 0 <= r["coverage_pct"] <= 100],
         key=lambda x: x["coverage_pct"],
     )
 
@@ -199,9 +203,9 @@ def compute_saturation_report(
         [
             r
             for r in enriched
-            if r["coverage_pct"] is not None
-            and r["coverage_pct"] >= benchmark_ref
-            and r["saturation_status"] in {"SATURATED", "NEAR_SATURATION", "OVER_REPORTED"}
+            if r["coverage_pct"] is not None and 0 <= r["coverage_pct"] <= 100
+            and r["coverage_pct"] > benchmark_ref
+            and r["saturation_status"] in {"SATURATED", "NEAR_SATURATION"}
         ],
         key=lambda x: x["coverage_pct"],
         reverse=True,
@@ -213,7 +217,7 @@ def compute_saturation_report(
         "state_benchmark_pct": state_avg,
         "national_benchmark_pct": national_avg,
         "total_districts": len(enriched),
-        "saturated_count": sum(1 for r in enriched if r["saturation_status"] in {"SATURATED", "OVER_REPORTED"}),
+        "saturated_count": sum(1 for r in enriched if r["saturation_status"] == "SATURATED"),
         "near_saturation_count": sum(1 for r in enriched if r["saturation_status"] == "NEAR_SATURATION"),
         "below_saturation_count": sum(1 for r in enriched if r["saturation_status"] == "BELOW_SATURATION"),
         "insufficient_data_count": sum(1 for r in enriched if r["saturation_status"] == "INSUFFICIENT_DATA"),

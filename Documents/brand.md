@@ -71,6 +71,8 @@ Always provide labels, icons or table states in addition to color. A no-line pai
 - Show target and actual separately; never imply a target is an eligible population.
 - Use consistent scales for comparable regional charts.
 - Mark missing values as missing, not zero.
+- For a missing district value that is median-imputed for display, use a black outlined marker and a one-line legend. Keep the raw value missing and label the display value as imputed.
+- Use a separate text/icon treatment for flagged reported outliers; do not make outliers look like imputed values.
 - Show uncertainty bands for predictions.
 - Separate observed, transformed, predicted and human-validated values with visible labels.
 - Do not use red/green alone to imply political judgment or scheme quality.
@@ -96,6 +98,7 @@ Use explicit provenance labels:
 - `FORECAST` — prediction with horizon and uncertainty.
 - `HUMAN REVIEWED` — reviewed by an authorized analyst.
 - `SYNTHETIC DEMO` — invented demonstration values.
+- `IMPUTED (MEDIAN)` — display-only median of same-state peers, falling back to scheme peers; never a source observation.
 
 ## 9. Logo and government identity
 

@@ -2,7 +2,24 @@
 
 ## Overview
 
-Build in a **vertical slice first** before expanding to full PRAYAS Core parity or ML. The immediate priority is to stabilize/scaffold the local frontend + FastAPI/PostgreSQL backend and ship **Weighted Percentage Benchmarking + KPI Comparability + Beneficiary Gap Analysis** end-to-end using realistic synthetic flagship schemes.
+Build in a **vertical slice first** before expanding to full PRAYAS Core parity or ML. The current repository already contains a local Vite/React frontend and FastAPI backend. The redesign slice below is implemented against its synthetic district-level data; official/live data and production authentication remain blocked on approved integrations.
+
+## Current redesign slice — four pages and authorization
+
+Implemented:
+
+- Four-page shell: Home dashboard, Scheme Explorer, State Explorer, administrator-only Settings.
+- Home filters by scheme/state and pairs available district readings with state averages.
+- Scheme/state explorers reuse district charts and display scheme-vs-scheme compatibility. Missing values are display-only median imputations; reported outliers are flagged.
+- Forecast slope adjustment is a client-side scenario over the fetched baseline; no forecast API change.
+- FastAPI dataset read/edit/add permissions, geographic scope checks, administrator-only grant management, read-only regular-account defaults, and audit events.
+- Demo login requires explicit `ALLOW_DEMO_ROLE_SWITCH=true`.
+
+Validation: frontend production build passes; `backend/tests/test_model_phases.py` passes 8 tests. Full backend collection remains blocked by the stale `test_vertical_slice.py` contract. The frontend build emits a non-fatal bundle-size warning.
+
+Confirmed product decisions: comparison axis is scheme vs. scheme; handwritten note point 7 remains unspecified. Do not invent its content.
+
+Remaining prerequisites: official/live sources, city-level geography, institutional SSO, production session hardening, database row-level policies, browser accessibility/interaction checks, and reconciliation of the legacy test.
 
 ## Phase 0 — Vertical Slice Foundation (Prototype + FastAPI + Seed Data)
 
@@ -14,7 +31,8 @@ Tasks:
 - Implement the **Weighted Percentage Benchmarking & Peer-Gap Algorithm** (supporting similar construct-mapped KPIs, unequal KPI availability per district, Local vs. National benchmark lines, peer matching, and graphical visualization).
 - Replace the Three.js 3D graph with a 2D interactive graph (`@xyflow/react`) + sortable comparability matrix.
 - Stand up Python FastAPI + PostgreSQL (with SQLite local fallback) including `dataset_version` and `quality_status` columns.
-- Implement JWT/session auth in FastAPI with server-side role/geographic-scope middleware for the 5 roles (keeping demo role switching behind a local/dev flag).
+- Implement JWT/session auth in FastAPI with server-side dataset permissions and geographic scope for the 5 roles (demo role switching disabled unless explicitly enabled locally).
+- Default new regular accounts to read-only; permit only administrators to grant read/edit/add access and audit every grant change.
 - Create a repeatable Python CLI/seed script modeling 4–5 realistic flagship schemes (e.g., MGNREGA, PMAY-G, PM-KISAN, Jal Jeevan Mission) with intentional messy edge cases (unit mismatches, missing denominators, unequal district KPI counts, LGD level mismatches).
 - Consolidate all deliverables and benchmark specifications in [deliverable.md](file:///c:/Users/Kartik/OneDrive/Desktop/Prayas_Cross_Scheme_Platform/Documents/deliverable.md).
 - Run lint, typecheck, build and unit/API tests.
