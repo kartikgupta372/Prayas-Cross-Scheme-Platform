@@ -12,6 +12,7 @@ import {
   BookOpen,
   GitCompare,
   Home,
+  LayoutDashboard,
   Layers3,
   Network,
   ShieldCheck,
@@ -24,6 +25,7 @@ import { RelationshipGraphView } from "./components/RelationshipGraphView";
 import { CompatibilityView } from "./components/CompatibilityView";
 import { GapAnalysisView } from "./components/GapAnalysisView";
 import { PrayasDashboardView } from "./components/PrayasDashboardView";
+import { LandingPageView } from "./components/LandingPageView";
 import { SchemeExplorerView } from "./components/SchemeExplorerView";
 import { PrayasReferenceGalleryView } from "./components/PrayasReferenceGalleryView";
 
@@ -54,7 +56,8 @@ function WorkbenchShell() {
 
         <nav className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
           <NavLabel>PRAYAS Core</NavLabel>
-          <Link to="/" className={navLinkClass}><Home size={16} className="text-[#E89B36]" /> National overview</Link>
+          <Link to="/" className={navLinkClass}><Home size={16} className="text-[#E89B36]" /> Home</Link>
+          <Link to="/dashboard" className={navLinkClass}><LayoutDashboard size={16} /> Analyst dashboard</Link>
           <Link to="/schemes" className={navLinkClass}><Layers3 size={16} /> Scheme explorer</Link>
           <Link to="/benchmarks" className={navLinkClass}><BarChart3 size={16} /> Comparative analysis</Link>
           <Link to="/visual-references" className={navLinkClass}><BookOpen size={16} /> Visual reference library</Link>
@@ -114,6 +117,11 @@ const rootRoute = createRootRoute({ component: WorkbenchShell });
 const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
+  component: LandingPageView,
+});
+const dashboardRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/dashboard",
   component: PrayasDashboardView,
 });
 const schemeRoute = createRoute({
@@ -149,6 +157,7 @@ const gapsRoute = createRoute({
 
 const routeTree = rootRoute.addChildren([
   indexRoute,
+  dashboardRoute,
   schemeRoute,
   referenceRoute,
   benchmarkRoute,
