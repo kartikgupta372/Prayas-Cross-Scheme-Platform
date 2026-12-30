@@ -183,6 +183,7 @@ export function PrayasDashboardView() {
   const highCount = relationships.filter((item) => item.similarity_class === "HIGH").length;
   const partialCount = relationships.filter((item) => item.similarity_class === "PARTIAL").length;
   const edgeCaseCount = relationships.filter((item) => item.similarity_class === "EDGE_CASE").length;
+  const candidateRelationshipCount = highCount + partialCount + edgeCaseCount;
   const qualityRows = visibleGapRows.filter(
     (row) => row.status !== "VALID" || row.quality_status !== "APPROVED",
   );
@@ -351,7 +352,7 @@ export function PrayasDashboardView() {
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Schemes in catalogue" value={formatNumber(schemes.length)} detail="Loaded from the scheme registry API" icon={<Layers3 size={19} />} accent={COLORS.navy} />
         <StatCard label="Configured indicators" value={formatNumber(kpiCount)} detail="KPI definitions attached to schemes" icon={<BarChart3 size={19} />} accent={COLORS.blue} />
-        <StatCard label="Candidate relationships" value={formatNumber(relationships.length)} detail={highCount + " high · " + partialCount + " partial · " + edgeCaseCount + " edge cases"} icon={<Network size={19} />} accent={COLORS.green} />
+        <StatCard label="Candidate relationships" value={formatNumber(candidateRelationshipCount)} detail={highCount + " high · " + partialCount + " partial · " + edgeCaseCount + " edge cases"} icon={<Network size={19} />} accent={COLORS.green} />
         <StatCard label="Geographic records" value={formatNumber(visibleDistrictRows.length)} detail={anomalyCount + " anomaly flags · " + missingKpiCount + " missing KPI slots"} icon={<MapPinned size={19} />} accent={COLORS.saffron} />
       </div>
 
