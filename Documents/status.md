@@ -42,3 +42,11 @@
 6. Confirm the intended content of handwritten point 7 before adding any corresponding feature.
 
 Do not describe the application as production-ready, live-connected, government-approved, or SSO-integrated.
+
+## GEO-10
+
+Local scheme analytics use synthetic readings. The demo expands on startup to 155 illustrative districts across 36 states and UTs, eight schemes and 1,240 district-scheme slots for 2025-Q4. See the geographic comparison guide in pilot.md. The official rural water snapshot in the catalog is a separate, static public reference. Neither demo codes nor district means are official government statistics.
+
+## TREND-11
+
+Synthetic coverage history spans 2023-Q1 to 2025-Q4. Home, Coverage trends, and Scheme saturation share percentage targets and geographic scope. District means and pooled coverage differ intentionally. The analyst guide in pilot.md specifies the membership, gap calculations and limitations. Treat earlier references to four quarterly readings and a single eligible series as historical snapshots.

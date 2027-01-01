@@ -73,13 +73,13 @@ export function ExplorerComparisonChart({
         )}
       </div>
       <div className="max-h-[32rem] overflow-auto" tabIndex={0} aria-label="District chart">
-        <div className="min-w-[22rem]" style={{ height: Math.max(160, bars.length * 50 + 52) }}>
+        <div className="h-80" style={{ minWidth: Math.max(340, bars.length * 109 + 84) }}>
           <BarChart
             data={bars}
             xDataKey="district"
-            orientation="horizontal"
+            orientation="vertical"
             aspectRatio=""
-            margin={{ top: 8, right: 32, bottom: 32, left: 82 }}
+            margin={{ top: 20, right: 28, bottom: 36, left: 50 }}
             valueDomain={[0, Math.ceil(highest / 10) * 10]}
             className="h-full w-full"
             accessibility={{
@@ -90,10 +90,10 @@ export function ExplorerComparisonChart({
               formatValue: percent,
             }}
           >
-            <Grid horizontal={false} vertical />
+            <Grid horizontal vertical={false} />
             <Bar dataKey="coverage" fill="var(--chart-1)" groupGap={4} />
             {comparisonName && <Bar dataKey="comparison" fill="var(--chart-2)" groupGap={4} />}
-            <BarXAxis formatValue={(value) => `${value}%`} />
+            <BarXAxis />
             <BarYAxis />
             <ChartTooltip content={({ index }) => {
               const row = data[index];

@@ -13,6 +13,7 @@ def _rows(response):
 
 
 def test_weighted_normalization_and_evidence(client):
+    _use_sparse_panel(client)
     admin = _auth_header(client, "admin")
     response = client.get(PATH, headers=admin)
     rows = _rows(response)
@@ -51,6 +52,7 @@ def test_geographic_scope_and_permissions(client):
 
 
 def test_custom_weight_coverage_and_limits(client):
+    _use_sparse_panel(client)
     admin = _auth_header(client, "admin")
     for query in ("weights=0,2,3,4", "weights=1,2,3", "min_weight_coverage=0", "min_weight_coverage=1.01"):
         assert client.get(f"{PATH}?{query}", headers=admin).status_code == 422
@@ -80,3 +82,14 @@ def test_invalid_evidence_produces_no_gap(client, field, invalid):
     assert slot["issue"] and slot["gap"] is None
     assert rows["Jaipur"]["weight_coverage"] == 0.65
 
+
+
+def _use_sparse_panel(client):
+    # Exercise the original incomplete peer groups in this test's disposable DB.
+    session = client.app.dependency_overrides[get_db]()
+    try:
+        db = next(session)
+        db.query(Observation).filter_by(source_id="SYNTHETIC_EXPANSION").delete()
+        db.commit()
+    finally:
+        session.close()

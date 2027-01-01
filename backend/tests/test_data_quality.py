@@ -9,19 +9,23 @@ def test_inventory_across_quarters(client):
     headers = _auth_header(client, "admin")
     report = client.get(PATH, headers=headers).json()
     assert report["period"] == "2025-Q4"
-    assert report["periods"] == ["2025-Q4", "2025-Q3", "2025-Q2", "2025-Q1"]
-    assert report["expected_count"] == 36
-    assert report["valid_count"] == 18
-    assert report["missing_count"] == 17
+    assert report["periods"] == [
+        f"{year}-Q{quarter}" for year in (2025, 2024, 2023) for quarter in (4, 3, 2, 1)
+    ]
+    expected = len(report["districts"]) * len(report["scheme_ids"])
+    assert expected >= 4 * 155
+    assert report["expected_count"] == expected
+    assert report["valid_count"] == expected - 2
+    assert report["missing_count"] == 1
     assert report["flagged_count"] == 1
     assert report["duplicate_count"] == report["stale_count"] == 0
-    assert sum(item["count"] for item in report["sources"]) == 20
+    assert sum(item["count"] for item in report["sources"]) == expected
     assert "value" not in report["districts"][0]
     future = client.get(PATH + "?period=2026-Q1", headers=headers).json()
-    assert future["stale_count"] == 20
+    assert future["stale_count"] == expected
     assert future["sources"] == []
-    past = client.get(PATH + "?period=2024-Q1", headers=headers).json()
-    assert past["missing_count"] == 36 and past["stale_count"] == 0
+    past = client.get(PATH + "?period=2022-Q4", headers=headers).json()
+    assert past["missing_count"] == expected and past["stale_count"] == 0
     assert all(row["latest_period"] is None for row in past["districts"])
     assert client.get(PATH + "?period=2025-Q9", headers=headers).status_code == 422
 
@@ -35,7 +39,7 @@ def test_quality_scope_includes_all_metadata(client):
     assert client.get(PATH + "?lgd_code=0825", headers=viewer).status_code == 403
     scoped = client.get(PATH + "?scheme_id=JJM", headers=viewer).json()
     assert scoped["expected_count"] == 1
-    assert scoped["periods"] == ["2025-Q4"]
+    assert len(scoped["periods"]) == 12 and scoped["periods"][-1] == "2023-Q1"
     assert scoped["districts"][0]["lgd_code"] == "0812"
     assert sum(item["count"] for item in scoped["sources"]) == 1
     admin = _auth_header(client, "admin")
@@ -80,6 +84,7 @@ def test_conflicting_versions_have_one_unscored_slot(client):
         "/api/v1/predictions?scheme_id=MGNREGA&kpi_id=HH_COVERAGE_PCT&lgd_code=0812", headers=auth,
     )
     assert result.status_code == 200
-    assert result.json()["status"] == "INSUFFICIENT_HISTORY"
+    assert result.json()["status"] == "OK"
+    assert len(result.json()["training_periods"]) == 11
     q4 = [entry for entry in result.json()["history"] if entry["period"] == "2025-Q4"]
     assert len(q4) == 1 and q4[0]["value"] is None

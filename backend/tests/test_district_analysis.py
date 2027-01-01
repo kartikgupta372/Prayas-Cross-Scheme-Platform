@@ -35,15 +35,19 @@ def test_analytics_permissions_and_scope(client):
 def test_scoped_model_output_and_lineage(client):
     headers = _auth_header(client, "admin")
     report = client.get(PATH, headers=headers).json()
-    assert report["eligible_count"] == 7
-    assert report["median_pct"] == 89
-    assert report["source_ids"] == ["SYNTHETIC_SEED"]
+    from statistics import median
+
+    eligible = [row["coverage_pct"] for row in report["districts"] if row["cluster"] is not None]
+    assert len(report["districts"]) == 155
+    assert report["eligible_count"] == len(eligible) == 153
+    assert report["median_pct"] == median(eligible)
+    assert set(report["source_ids"]) == {"SYNTHETIC_SEED", "SYNTHETIC_EXPANSION"}
     assert report["method_version"] == "district-coverage-v1.0"
-    assert sum(c["count"] for c in report["clusters"]) == 7
+    assert sum(c["count"] for c in report["clusters"]) == len(eligible)
     rows = {row["district_name"]: row for row in report["districts"]}
     assert rows["Barmer"]["cluster"] == "Lower coverage"
     assert rows["Jaipur"]["classification"] == "SATURATED"
-    assert rows["Jaipur"]["deviation_pp"] == 7.5
+    assert rows["Jaipur"]["deviation_pp"] == round(96.5 - median(eligible), 2)
     assert rows["Indore"]["coverage_pct"] == 103
     assert rows["Koraput"]["coverage_pct"] is None
     for key in ("Indore", "Koraput"):
@@ -51,7 +55,7 @@ def test_scoped_model_output_and_lineage(client):
         assert rows[key]["cluster"] is None
         assert rows[key]["deviation_pp"] is None
     assert client.get(PATH + "?kpi_id=TAP_CONNECTION_PCT", headers=headers).status_code == 404
-    empty = client.get(PATH + "?period=2023-Q1", headers=headers).json()
+    empty = client.get(PATH + "?period=2022-Q4", headers=headers).json()
     assert empty["districts"] == [] and empty["median_pct"] is None
 
 

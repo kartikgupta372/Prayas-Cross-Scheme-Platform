@@ -58,3 +58,9 @@ Root owns launchers, shell, analyst and governance pages, cleanup and review. Au
 7. Human gate. See pilot.md for the operator walkthrough, model limitations and external decisions. Keep the source at review until accepted. Approval is separate from authorization for hosting.
 
 The orchestrator dispatched the authentication, frontend and modelling workers in parallel. Integration checked the API, activation of the new routes, UI permissions, role selection and review inputs. One smoke attempt failed because the new account catalog replaced a hardcoded option label. A later admin check surfaced a collapsed registration form. The display now exposes the form at the top of the page. The verifier selects users by the stable account name and role contract.
+
+## GEO-10
+Seed worker owns backend/app/seed.py, expansion service and seed tests. API worker owns scoped relationship endpoint, router registration and tests. UI worker owns geographic comparison component. Root owns Integration, docs, explorer coverage and checks. Input 2025-Q4, MGNREGA and PMAY-G, RJ and Jaipur. Expect valid pairs by state and district, provenance and denied scope. Human decision on synthetic scope and evidence before packaging.
+
+## TREND-11
+Requirement: scheme history for scoped states and multiple districts, explained growth, cross-scheme saturation, home risk and high performers, contextual guides. Owner root integrates App, ExplorerPages and new home widgets. Seed worker owns backend/app/demo_history.py and seed.py + history tests. Analytics worker owns backend/app/trends.py, main.py registration, services/trend_metrics.py and new trend tests. UI worker owns frontend/src/components/Trends.tsx and Documents/components.md. Inputs 2025-Q1 to Q4, Rajasthan and MP, multiple districts; expect matched denominator rates, transparent explanations, grants, synthetic provenance, keyboard/phone and build tests. Human decides acceptance of reference and history.

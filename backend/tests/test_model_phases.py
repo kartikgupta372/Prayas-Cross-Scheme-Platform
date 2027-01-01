@@ -161,8 +161,8 @@ def test_phase2_kpi_compatibility_and_relationships(client: TestClient):
 
     # Scheme relationships graph payload
     rel = client.get("/api/v1/relationships", headers=headers).json()
-    assert len(rel["nodes"]) == 4
-    assert len(rel["edges"]) == 6
+    assert len(rel["nodes"]) == 8
+    assert len(rel["edges"]) == 28
     edge_colors = {e["edge_color"] for e in rel["edges"]}
     assert edge_colors.issubset({"RED", "BLUE", "YELLOW", "NONE"})
 

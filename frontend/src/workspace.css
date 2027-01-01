@@ -116,3 +116,7 @@ button:enabled, select { cursor: pointer; }
   .workspace-page {padding:0}
   .panel {break-inside:avoid;box-shadow:none}
 }
+
+.tools button.guide-action {display:inline-flex;align-items:center;gap:6px;padding:7px 10px;border:1px solid var(--border);color:var(--primary);font-size:13px;font-weight:590;background:var(--card)}
+.tools button.guide-action:hover {background:var(--muted)}
+@media(max-width:520px){.tools button.guide-action{padding:6px;font-size:12px}.tools button.guide-action svg,.tools .sample{display:none}.toolbar strong{min-width:0;line-height:1.2}}

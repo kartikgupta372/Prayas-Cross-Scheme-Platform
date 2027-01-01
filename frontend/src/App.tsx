@@ -1,3 +1,5 @@
+import { Guide } from "./components/Guide";
+import { ChartSpline } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Activity, ArrowRight, ChartNoAxesColumn, ChevronRight, CircleHelp, Compass, Database, FileCheck2, Landmark, LayoutDashboard, LogOut, MapPinned, Menu, Network, RefreshCw, Settings2, ShieldCheck, X } from "lucide-react";
@@ -6,6 +8,9 @@ import { api, apiGet } from "./lib/api";
 import { HomeDashboard, ExplorerPage } from "./components/ExplorerPages";
 import "./workspace.css";
 
+const Trends = lazy(() => import("./components/Trends").then(m => ({ default: m.Trends })));
+const Saturation = lazy(() => import("./components/Saturation").then(m => ({ default: m.Saturation })));
+const GeoComparison = lazy(() => import("./components/GeoComparison").then(m => ({ default: m.GeoComparison })));
 const DataQuality = lazy(() => import("./components/DataQuality").then(m => ({ default: m.DataQuality })));
 const Onboarding = lazy(() => import("./components/Onboarding").then(m => ({ default: m.Onboarding })));
 const ModelEvaluation = lazy(() => import("./components/ModelEvaluation").then(m => ({ default: m.ModelEvaluation })));
@@ -26,11 +31,14 @@ const client = new QueryClient({
 
 const pages = {
   home: { title: "Home dashboard", icon: LayoutDashboard, group: "Workspace" },
+  trends: { title: "Coverage trends", icon: ChartSpline, group: "Workspace" },
+  saturation: { title: "Scheme saturation", icon: Activity, group: "Workspace" },
   schemes: { title: "Scheme explorer", icon: ChartNoAxesColumn, group: "Workspace" },
   states: { title: "State explorer", icon: MapPinned, group: "Workspace" },
   districts: { title: "District analysis", icon: Compass, group: "Analysis" },
   benchmarks: { title: "Benchmarks", icon: Activity, group: "Analysis" },
   evaluation: { title: "Model evaluation", icon: ChartNoAxesColumn, group: "Analysis" },
+  comparison: { title: "Compare regions", icon: Compass, group: "Analysis" },
   relationships: { title: "Relationships", icon: Network, group: "Analysis" },
   quality: { title: "Data quality", icon: ShieldCheck, group: "Management" },
   catalog: { title: "Data catalog", icon: Database, group: "Management" },
@@ -116,7 +124,7 @@ function Login() {
 }
 
 function route(): Page {
-  const key = window.location.hash.startsWith("#/") ? window.location.hash.slice(2) : window.location.pathname.slice(1);
+  const key = window.location.hash.startsWith("#/") ? window.location.hash.slice(2).split("?")[0] : window.location.pathname.slice(1);
   return Object.hasOwn(pages, key) ? key as Page : "home";
 }
 
@@ -152,7 +160,8 @@ function DashboardShell() {
     const needs: Partial<Record<Page, string[]>> = {
       home: ["analytics","catalog"], schemes: ["analytics","catalog"],
       states: ["analytics","catalog"], districts: ["analytics"], benchmarks: ["analytics"],
-      relationships: ["analytics"], evaluation: ["analytics","observations"],
+      trends: ["analytics","observations","catalog"], saturation: ["analytics","observations","catalog"],
+      comparison: ["analytics","observations","catalog"], relationships: ["analytics"], evaluation: ["analytics","observations"],
       quality: ["observations","analytics"], catalog: ["catalog"],
     };
     if (id === "submissions") {
@@ -203,15 +212,11 @@ function DashboardShell() {
           <span className="scope">{scope}</span>
           <span className="sample">Synthetic data</span>
           <button aria-label="Refresh data" title="Refresh data" onClick={() => void qc.invalidateQueries()}><RefreshCw size={17}/></button>
-          <button aria-label="Data guide" title="Data guide" aria-expanded={help} onClick={() => setHelp(!help)}><CircleHelp size={19}/></button>
+          <button className="guide-action" title="How to use this page" aria-haspopup="dialog" aria-expanded={help} onClick={()=>setHelp(true)}><CircleHelp size={17}/>Guide</button>
         </div>
       </header>
       <main id="content" tabIndex={-1} className="workspace-page">
-        {help && <section className="panel text-sm" aria-label="Data guide">
-          <h2>Reading the dashboard</h2>
-          <p>Coverage divides the reported count by the eligible count. The gap to target is measured in percentage points. Missing reports can show a peer median for display. Rankings exclude estimates and values above 100%.</p>
-          <p>Each account sees its assigned geography. All observations are synthetic. Forecasts describe possible scenarios.</p>
-        </section>}
+        {help && <Guide page={page} title={pages[page].title} close={()=>setHelp(false)}/>}
         <Suspense fallback={<p role="status">Loading workspace…</p>}>
           {!visible.includes(page) ? <p role="alert">Your role cannot access this page.</p> : <>
             {page === "home" && <HomeDashboard/>}
@@ -219,6 +224,9 @@ function DashboardShell() {
             {page === "states" && <ExplorerPage key="states" mode="state"/>}
             {page === "districts" && <DistrictLab/>}
             {page === "benchmarks" && <BenchmarkPanel stateCode={principal.assigned_state_code ?? ""}/>}
+            {page === "trends" && <Trends/>}
+            {page === "saturation" && <Saturation/>}
+            {page === "comparison" && <GeoComparison/>}
             {page === "relationships" && <Relationships/>}
             {page === "evaluation" && <ModelEvaluation/>}
             {page === "onboarding" && <Onboarding/>}

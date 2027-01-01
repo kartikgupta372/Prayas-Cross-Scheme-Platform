@@ -10,6 +10,8 @@ Why:
 from typing import NamedTuple
 
 from sqlalchemy.orm import Session
+from app.demo_expansion import expand_demo
+from app.demo_history import expand_history
 from app.models import DatasetPermission, Geography, KPI, Observation, Scheme, SchemeKPI, User
 
 READ_ONLY_DATASETS = ("catalog", "observations", "analytics")
@@ -76,6 +78,8 @@ def _ensure_default_permissions(db: Session) -> None:
 def seed_database(db: Session) -> None:
     """Idempotently populate reference entities, users, and synthetic observations."""
     if db.query(Scheme).first() is not None:
+        expand_demo(db)
+        expand_history(db)
         _ensure_default_permissions(db)
         return
 
@@ -266,5 +270,7 @@ def seed_database(db: Session) -> None:
             )
         )
 
-    db.commit()
+    db.flush()
+    expand_demo(db)
+    expand_history(db)
     _ensure_default_permissions(db)

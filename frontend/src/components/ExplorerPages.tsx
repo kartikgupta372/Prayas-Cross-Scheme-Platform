@@ -1,3 +1,4 @@
+import { TargetWatch } from "./TargetWatch";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import DataTable4, { type DistrictObservationRow } from "./data-table-4";
@@ -218,6 +219,7 @@ export function HomeDashboard() {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h2 className="mt-1 text-2xl font-semibold tracking-tight text-foreground">Coverage overview</h2>
+          <a className="mt-2 inline-flex text-sm font-medium text-primary underline underline-offset-4" href="#/comparison">Compare two schemes by state or district</a>
         </div>
 
       </header>
@@ -316,6 +318,7 @@ export function HomeDashboard() {
               </div>
             </div>
           </section>
+          <TargetWatch key={[schemeId,stateCode,period].join(":")} report={report.data} names={stateNames}/>
           <section className="overflow-hidden rounded-xl border bg-card" aria-label="District coverage rankings">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4 sm:px-5">
               <h3 className="text-lg font-semibold tracking-tight" aria-live="polite">

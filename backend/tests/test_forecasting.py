@@ -46,11 +46,12 @@ def test_quality_and_period_rules():
 def test_repeatable_isolated_seed_report():
     first = evaluate()
     second = evaluate()
-    assert first["evaluated_series"] == 1
+    assert first["evaluated_series"] == len(first["series"]) == 155 * 8
     for report in (first, second):
         for item in report["series"]:
             item.pop("generated_at")
-            if item["status"] == "OK":
-                assert item["lgd_code"] == "0812"
-                assert item["metrics"]["mae"] == 0.5
+            assert item["status"] == "OK"
+            assert len(item["history"]) == 12
+            assert item["metrics"]["mae"] >= 0
+            assert item["data_points"] in (11, 12)
     assert first == second

@@ -29,6 +29,7 @@ from app.auth import (
 )
 from app.config import get_settings
 from app.district_analysis import router as district_analysis_router
+from app.trends import router as trends_router
 from app.model_evaluation import router as model_evaluation_router
 from app.db import SessionLocal, get_db, init_db
 from app.models import (
@@ -50,6 +51,7 @@ from app.services.comparability import (
     evaluate_scheme_relationship,
 )
 from app.services.forecasting import forecast_series
+from app.services.geographic_comparison import geographic_comparison
 from app.services.ingestion import publish_validated_rows, validate_submission_rows
 from app.services.saturation import (
     compute_saturation_report,
@@ -78,6 +80,7 @@ app = FastAPI(
 
 app.include_router(onboarding_router, prefix=settings.api_prefix)
 app.include_router(district_analysis_router, prefix=settings.api_prefix)
+app.include_router(trends_router, prefix=settings.api_prefix)
 app.include_router(model_evaluation_router, prefix=settings.api_prefix)
 
 
@@ -902,6 +905,26 @@ def create_relationship_review(
         details={**req.model_dump(), "scheme_a_id": a, "scheme_b_id": b},
     )
     return review_record(event, principal)
+
+
+@app.get(f"{settings.api_prefix}/relationships/geography")
+def geographic_relationships(
+    principal: Annotated[Principal, Depends(get_current_principal)],
+    scheme_a: str = Query(min_length=1, max_length=64),
+    scheme_b: str = Query(min_length=1, max_length=64),
+    period: str = Query("2025-Q4", pattern=r"^[0-9]{4}-Q[1-4]$"),
+    state_code: str | None = Query(None, min_length=1, max_length=32),
+    db: Session = Depends(get_db),
+):
+    """Compare primary percentages on the same accessible district population."""
+    require_dataset_permission(principal, db, dataset_key="analytics", action="read")
+    require_dataset_permission(principal, db, dataset_key="observations", action="read")
+    state = state_code.upper() if state_code else None
+    assert_geo_scope(principal, state_code=state)
+    if principal.role not in {"platform_admin", "central_analyst"}:
+        state = principal.assigned_state_code
+    district = principal.assigned_lgd_code if principal.role == "district_viewer" else None
+    return geographic_comparison(db, scheme_a, scheme_b, period, state, district)
 
 
 @app.get(f"{settings.api_prefix}/relationships")

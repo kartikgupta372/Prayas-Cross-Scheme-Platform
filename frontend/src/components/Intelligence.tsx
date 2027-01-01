@@ -1,3 +1,4 @@
+import { OfficialWater } from "./OfficialWater";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDownToLine, ArrowUpDown, ChevronRight, Printer, ShieldCheck } from "lucide-react";
@@ -291,6 +292,7 @@ export function Relationships() {
   const coords = new Map(nodes.map((n,i) => [n.scheme_id,point(i)]));
   return <div className="lab">
     <header><h1>Scheme relationships</h1><p>Inspect shared indicators, target populations and the evidence behind each rule-based score.</p></header>
+    <a href="#/comparison" className="control w-fit">Compare schemes by state or district</a>
     <section className="filters panel">
       <label>Focus scheme<select value={focus} onChange={e => setFocus(e.target.value)}><option value="">All schemes</option>
         {nodes.map(n => <option key={n.scheme_id}>{n.scheme_id}</option>)}</select></label>
@@ -327,6 +329,7 @@ export function Relationships() {
           <p>{human(selected.similarity_class)} · {selected.direct_kpi_matches} direct KPI matches</p>
           <ul className="my-4 list-disc space-y-2 pl-4 text-sm">{selected.evidence.map(item => <li key={item}>{item}</li>)}</ul>
           {selected.limitations.map(item => <p key={item}>{item}</p>)}
+          <a className="control my-3 w-fit" href={"#/saturation?"+new URLSearchParams({scheme:selected.scheme_a_id,peer:selected.scheme_b_id})}>View joint KPI history</a>
           <ReviewPanel pair={selected} key={selected.scheme_a_id + ":" + selected.scheme_b_id} version={query.data.method_version}/>
           <p className="mt-3">Method {selected.method_version} · Similarity cannot establish household overlap or causation.</p>
         </> : <p>No pairs match the filters.</p>}
@@ -368,6 +371,7 @@ export function Catalog() {
   const readings = (observations.data ?? []).filter(o => (!issues || o.quality_status!=="VALID" || o.value === null || o.value > 100 || o.value < 0) && matches(o.scheme_id,o.kpi_id,o.geography_lgd_code,o.source_id,o.dataset_version));
   return <div className="lab">
     <header><h1>Data catalog</h1><p>Inspect scheme definitions, KPI denominators and the source versions behind each observation.</p></header>
+    <OfficialWater/>
     <section className="panel filters">
       <label className="grow">Search catalog<input type="search" placeholder="Scheme, ministry, KPI or district code" value={term} onChange={e => setTerm(e.target.value)}/></label>
       <label>Scheme<select value={scheme} onChange={e => setScheme(e.target.value)}><option value="">All schemes</option>

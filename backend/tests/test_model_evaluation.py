@@ -15,13 +15,15 @@ def test_scope_and_holdout(client):
     row = report["series"][0]
     assert row["lgd_code"] == "0812"
     assert row["source_id"] == "SYNTHETIC_SEED"
-    assert len(row["folds"]) == 1
-    test = row["folds"][0]
+    assert len(row["folds"]) == 9
+    test = row["folds"][-1]
     assert test["actual"] == 96.5
-    assert test["trend"] == 97
     assert test["persistence"] == 94
-    assert test["trend_error_pp"] == 0.5
+    assert test["trend_error_pp"] == pytest.approx(abs(test["trend"] - 96.5), abs=0.01)
     assert test["persistence_error_pp"] == 2.5
+    assert test["train_start"] == "2023-Q1"
+    assert test["train_end"] == "2025-Q3"
+    assert test["holdout"] == "2025-Q4"
     assert "history" not in row and "forecast" not in row
     assert report["review_status"] == "PENDING_REVIEW"
 
@@ -32,7 +34,7 @@ def test_analytics_grant_and_no_cross_state_metadata(client):
     scoped = client.get(PATH, headers=state).json()
     assert len(scoped["series"]) == 4
     assert all(row["lgd_code"].startswith("08") for row in scoped["series"])
-    assert {row["status"] for row in scoped["series"]} == {"OK", "INSUFFICIENT_HISTORY"}
+    assert {row["status"] for row in scoped["series"]} == {"OK"}
     admin = _auth_header(client, "admin")
     url = "/api/v1/admin/users/u-analyst-rj/permissions"
     grants = client.get(url, headers=admin).json()

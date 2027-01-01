@@ -29,3 +29,14 @@ ExplorerCharts.tsx reuses the installed Bklit horizontal BarChart, Bar, BarXAxis
 ## PILOT-09
 
 The new role-aware dashboard supersedes the retired template shell. Explorer views retain the installed table, bar and line chart components. The district comparison, model evaluation and governed catalog import use the existing controls and theme. The network uses the scoped relationships API with a keyboard-accessible pair table. No new external component source was downloaded. The old saturation snapshot and its Recharts dependency have been removed. Recheck installed blocks and individual licenses before external release.
+
+## GEO-10 - comparison by geography
+
+Source finder to frontend developer: GeoComparison.tsx reuses the local ui/table.tsx primitives for horizontal overflow and sort semantics, ui/error-3.tsx for retry, authenticated apiGet and workspace filter controls. The comparison uses two labelled percentage tracks inside exact table cells and keyboard buttons to drill into district data. The single-scheme DataTable4 row model requires an unrelated saturation result for each row, so this page uses its installed table primitives. No external assets or dependencies added. Licensing limits in the provenance section apply.
+GEO-10 verification: the local table, error surface and Lucide controls compiled with no GeoComparison diagnostics. Chrome at 1440px and 390px loaded 36 state/UT rows, switched to 155 districts, isolated Jaipur, drilled into Rajasthan with Enter, and swapped schemes without document overflow.
+
+## TREND-11
+
+Local source finder to frontend developer: Trends.tsx consumes the installed Bklit LineChart, Line, Grid, XAxis, BarChart, Bar, BarXAxis, BarYAxis and ChartTooltip. Use the exact values in ui/table for keyboard access; ui/error-3 handles retry. The geography filter consumes scoped catalog options only. The data contract uses matched districts, preserves missing quarters and keeps rates distinct from percentage-point changes. No remote components added. Provenance and licensing limits above still apply.
+
+- SchemeMatrix: Bklit UI HeatmapChart from https://bklit.com/r/heatmap-chart.json with local modules in frontend/src/components/charts/heatmap. Local chart axes and tooltip heading accept quarter and scheme labels rather than calendar day names. Reuse the registry interactions, legend and accessible numeric alternative. The local Bklit LineChart is used for historical quarter data and scenario values. Live Line Chart requires incoming readings. This panel must not fabricate streaming signals. See https://bklit.com/docs/components/heatmap-chart.md and the supplied Live Line Chart reference.

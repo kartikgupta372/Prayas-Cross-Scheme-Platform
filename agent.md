@@ -20,3 +20,16 @@ Read before assigning work. After a failed eval or user correction append task I
 - Explorer and benchmark calculations could disagree after approval of two versions in a district-quarter. Preserve the observations, mark conflicts, show a single unscored position and test the forecast through the API. Keep median display separate.
 - Mobile screenshots miss hidden actions. Open role-specific areas as a second identity after sign-out. Check that navigation and caches reset for the new principal.
 - A successful forecast on a four-quarter series is insufficient to approve model promotion. Record baseline errors and the number of independent holdouts together.
+
+## GEO-10
+
+- The expanded national seed changes national averages and peer coverage. Test scoped medians against the actual valid district list. Use an isolated incomplete panel when validating missing-weight logic. Keep full-panel tests for national counts.
+- JJM-IMIS reports two baselines as a dash. Preserve nulls in catalog sorting, reporting and percentage point changes. Do not infer zero from rounded counts.
+- A wide comparison table originally stretched the document. Limit overflow to its labelled table container and verify state and district views at phone and desktop widths.
+
+## TREND-11 - corrections
+- History now spans 2023-Q1 to 2025-Q4. The former empty-quarter fixture now uses 2022-Q4. Observation lookups must identify the scheme as well as place and quarter. Reran scoped calculation, district analysis and seed regression tests after correcting both fixtures.
+- A previous numeric axis formatter was bound to the category axis when changing the orientation. Inspect local chart props before swapping axes, label percent on the card and verify the production build.
+- Calendar heatmaps need quarter and KPI labels. Use the local custom label hooks rather than labelling synthetic coordinates as calendar dates. Match district panels when assessing differences across time.
+
+- TREND-11 browser: the heatmap filter had the expected caption but Playwright's exact nested label lookup included select contents. Target the select by its pair option and verify the exposed exact readings after selection.
